@@ -8,7 +8,7 @@ import {
   SRSFormData
 } from '../types';
 import { GoogleGenAI } from '@google/genai';
-import { saasStore } from './saasStore';
+import { aiConfigService } from './aiConfigService';
 import { cryptoService } from './cryptoService';
 import { fetchAiProxy } from './aiProxyClient';
 import { buildCanonicalSpecsSuite } from './specTemplates';
@@ -681,7 +681,7 @@ export async function generateProjectPlanDraft(
   const dynamicTasks = generateDynamicProjectTasks(input);
 
   // Attempt live AI generation via active provider if configured
-  const aiProviders = saasStore.getAiProviders();
+  const aiProviders = aiConfigService.getAiProviders();
   const targetProvider = (modelDef?.providerId
     ? aiProviders.find(p => p.id === modelDef.providerId)
     : null)
@@ -1177,11 +1177,11 @@ export async function generateComprehensiveSpecPackage(
   onProgress?: (log: AgentLogEntry) => void
 ): Promise<GeneratedContent> {
   // Lookup model definition or fallback to system default
-  const availableModels = saasStore.getAvailableModels();
-  const defaultModelId = saasStore.getDefaultModel();
+  const availableModels = aiConfigService.getAvailableModels();
+  const defaultModelId = aiConfigService.getDefaultModel();
   const modelDef = (selectedModelId ? availableModels.find(m => m.id === selectedModelId) : null)
     || availableModels.find(m => m.id === defaultModelId)
-    || saasStore.getDefaultModelDefinition()
+    || aiConfigService.getDefaultModelDefinition()
     || availableModels[0];
 
   const agent = new SpecAgent(input, modelDef, onProgress);

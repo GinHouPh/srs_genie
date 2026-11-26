@@ -9,7 +9,7 @@ import {
   Cpu
 } from 'lucide-react';
 import { McpApiKey } from '../types';
-import { saasStore } from '../services/saasStore';
+import { mcpStoreService } from '../services/mcpStoreService';
 import { executeMcpToolCall, generateAgentMcpConfig } from '../services/mcpClientSimulator';
 
 interface McpHubProps {
@@ -25,7 +25,7 @@ export const McpHub: React.FC<McpHubProps> = ({
   projectName = 'Current Project',
   onBack
 }) => {
-  const [keys, setKeys] = useState<McpApiKey[]>(saasStore.getMcpKeys());
+  const [keys, setKeys] = useState<McpApiKey[]>(mcpStoreService.getMcpKeys());
   const [selectedKey, setSelectedKey] = useState<McpApiKey>(keys[0] || null);
   const [activeConfigTab, setActiveConfigTab] = useState<'cursor' | 'claude' | 'windsurf' | 'cli'>('cursor');
   const [copiedType, setCopiedType] = useState<string | null>(null);
@@ -57,8 +57,8 @@ export const McpHub: React.FC<McpHubProps> = ({
   const handleCreateKey = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newKeyName) return;
-    const newK = saasStore.createMcpKey(newKeyName, '1', projectName, newKeyAgent);
-    setKeys(saasStore.getMcpKeys());
+    const newK = mcpStoreService.createMcpKey(newKeyName, '1', projectName, newKeyAgent);
+    setKeys(mcpStoreService.getMcpKeys());
     setSelectedKey(newK);
     setShowNewKeyModal(false);
     setNewKeyName('');

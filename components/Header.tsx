@@ -1,10 +1,13 @@
 import React from 'react';
-import { ScrollText, LogOut, User as UserIcon, ShieldAlert, Network, LayoutDashboard, Crown, CreditCard, BookmarkCheck } from 'lucide-react';
+import { ScrollText, LogOut, User as UserIcon, ShieldAlert, Network, LayoutDashboard, Crown, CreditCard, BookmarkCheck, Cpu } from 'lucide-react';
 import { User, AppState } from '../types';
 
 interface HeaderProps {
   user?: User | null;
   currentAppState?: AppState;
+  isOssMode?: boolean;
+  editionLabel?: string;
+  onOpenAiSettings?: () => void;
   onLogout?: () => void;
   onNavigateToAdmin?: () => void;
   onNavigateToMcp?: () => void;
@@ -20,6 +23,9 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   user,
   currentAppState,
+  isOssMode = false,
+  editionLabel = isOssMode ? 'OSS' : 'SAAS',
+  onOpenAiSettings,
   onLogout,
   onNavigateToAdmin,
   onNavigateToMcp,
@@ -53,13 +59,13 @@ export const Header: React.FC<HeaderProps> = ({
               SRS <span className="text-accent">GENIE</span>
             </span>
             <span className="badge--on text-[10px]">
-              SAAS
+              {editionLabel}
             </span>
           </div>
         </div>
 
-        {/* Center Navigation Links for Authenticated Users */}
-        {user ? (
+        {/* Center Navigation Links for Authenticated Users or OSS Local Mode */}
+        {(user || isOssMode) ? (
           <nav className="hidden md:flex items-center gap-1 bg-surface border border-line p-1">
             <button
               onClick={onNavigateToDashboard}
@@ -70,7 +76,7 @@ export const Header: React.FC<HeaderProps> = ({
               }`}
             >
               <LayoutDashboard className="w-3.5 h-3.5" />
-              {isClient ? 'Specifications' : 'Projects'}
+              {isClient || isOssMode ? 'Specifications' : 'Projects'}
             </button>
 
             <button
@@ -84,6 +90,16 @@ export const Header: React.FC<HeaderProps> = ({
               <Network className="w-3.5 h-3.5" />
               MCP Gateway
             </button>
+
+            {onOpenAiSettings && (
+              <button
+                onClick={onOpenAiSettings}
+                className="flex items-center gap-2 px-3 py-1.5 font-display text-xs tracking-[0.16em] uppercase transition-all border-l border-line text-muted hover:text-white hover:bg-box"
+              >
+                <Cpu className="w-3.5 h-3.5 text-accent" />
+                AI Settings
+              </button>
+            )}
 
             {/* ONLY Business Owner / Staff see Admin Console */}
             {isBusinessOwnerOrStaff && (
@@ -145,12 +161,14 @@ export const Header: React.FC<HeaderProps> = ({
             >
               MCP Protocol
             </a>
-            <a
-              href="#pricing"
-              className="hover:text-white transition-colors"
-            >
-              Pricing Plans
-            </a>
+            {!isOssMode && (
+              <a
+                href="#pricing"
+                className="hover:text-white transition-colors"
+              >
+                Pricing Plans
+              </a>
+            )}
           </nav>
         )}
 
@@ -225,6 +243,38 @@ export const Header: React.FC<HeaderProps> = ({
                 title="Sign Out"
               >
                 <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+          ) : isOssMode ? (
+            <div className="flex items-center gap-3">
+              {onSaveSession &&
+                (currentAppState === AppState.WIZARD ||
+                  currentAppState === AppState.RESULT ||
+                  currentAppState === AppState.MCP_HUB ||
+                  currentAppState === AppState.GENERATING) && (
+                  <button
+                    onClick={onSaveSession}
+                    className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 bg-box border border-line hover:border-accent text-white font-display text-[11px] uppercase tracking-[0.12em] transition-colors"
+                    title={sessionSavedAt ? `Last saved at ${sessionSavedAt}` : 'Save current session to resume anytime'}
+                  >
+                    <BookmarkCheck className="w-3.5 h-3.5 text-accent" />
+                    <span>{sessionSavedAt ? `Saved ${sessionSavedAt}` : 'Save Session'}</span>
+                  </button>
+                )}
+              {onOpenAiSettings && (
+                <button
+                  onClick={onOpenAiSettings}
+                  className="btn btn-sm btn--ghost flex items-center gap-1.5"
+                >
+                  <Cpu className="w-3.5 h-3.5 text-accent" />
+                  <span className="hidden sm:inline">AI Keys</span>
+                </button>
+              )}
+              <button
+                onClick={onNavigateToDashboard}
+                className="btn btn-sm btn--accent"
+              >
+                Open Workspace
               </button>
             </div>
           ) : (

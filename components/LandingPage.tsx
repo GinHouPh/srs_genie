@@ -15,27 +15,23 @@ import {
   Lock,
   Globe
 } from 'lucide-react';
-import { saasStore } from '../services/saasStore';
-import { SubscriptionTier } from '../types';
+import { PricingPlan, SubscriptionTier } from '../types';
 
 interface LandingPageProps {
   onStartFree: () => void;
   onSignIn: () => void;
-  onSelectPlan: (planId: SubscriptionTier) => void;
+  onSelectPlan?: (planId: SubscriptionTier) => void;
+  plans?: PricingPlan[];
+  isOssMode?: boolean;
 }
 
 export const LandingPage: React.FC<LandingPageProps> = ({
   onStartFree,
   onSignIn,
-  onSelectPlan
+  onSelectPlan,
+  plans = [],
+  isOssMode = false
 }) => {
-  const [plans, setPlans] = useState(() => saasStore.getPlans());
-
-  useEffect(() => {
-    return saasStore.subscribe(() => {
-      setPlans(saasStore.getPlans());
-    });
-  }, []);
 
   return (
     <div className="w-full space-y-24 py-8 animate-in fade-in duration-500">
@@ -71,12 +67,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <ArrowRight className="w-4 h-4 ml-1" />
               </button>
 
-              <a
-                href="#pricing"
-                className="btn btn--ghost"
-              >
-                View Plans & Pricing
-              </a>
+              {!isOssMode && (
+                <a
+                  href="#pricing"
+                  className="btn btn--ghost"
+                >
+                  View Plans & Pricing
+                </a>
+              )}
 
               <a
                 href="#specs-architecture"
@@ -292,7 +290,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </section>
 
-      {/* 5. PRICING & SUBSCRIPTION TIERS SECTION */}
+      {/* 5. PRICING & SUBSCRIPTION TIERS SECTION (SaaS Edition only) */}
+      {!isOssMode && plans.length > 0 && (
       <section id="pricing" className="shell scroll-mt-24 space-y-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-line">
           <div>
@@ -370,7 +369,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
 
                 <button
-                  onClick={() => onSelectPlan(p.id)}
+                  onClick={() => onSelectPlan?.(p.id)}
                   className={`btn btn-sm w-full justify-center ${
                     p.isTrial
                       ? 'bg-amber-500 text-ink hover:bg-amber-400 font-bold border-none'
@@ -386,6 +385,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           ))}
         </div>
       </section>
+      )}
 
       {/* 6. ENTERPRISE & SECURITY GUARANTEES */}
       <section className="shell">
@@ -465,8 +465,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <div className="flex items-center gap-6 font-display uppercase tracking-[0.14em] text-[11px]">
           <a href="#specs-architecture" className="hover:text-white transition-colors">Architecture</a>
           <a href="#mcp" className="hover:text-white transition-colors">MCP Protocol</a>
-          <a href="#pricing" className="hover:text-white transition-colors">Pricing</a>
-          <button onClick={onSignIn} className="hover:text-accent transition-colors">Sign In</button>
+          {!isOssMode && <a href="#pricing" className="hover:text-white transition-colors">Pricing</a>}
+          {!isOssMode && <button onClick={onSignIn} className="hover:text-accent transition-colors">Sign In</button>}
         </div>
       </footer>
     </div>

@@ -24,7 +24,7 @@ import {
   X,
   FileCode
 } from 'lucide-react';
-import { saasStore } from '../services/saasStore';
+import { aiConfigService } from '../services/aiConfigService';
 import { MarkdownViewer } from './MarkdownViewer';
 
 const DRAFT_STORAGE_KEY = 'srs_genie_active_form_draft';
@@ -350,8 +350,8 @@ export const WizardForm: React.FC<WizardFormProps> = ({
   } | null>(null);
   const [lastSavedTime, setLastSavedTime] = useState<string | null>(null);
 
-  const availableModels = saasStore.getAvailableModels();
-  const defaultModel = saasStore.getDefaultModel();
+  const availableModels = aiConfigService.getAvailableModels();
+  const defaultModel = aiConfigService.getDefaultModel();
   const [selectedModelId, setSelectedModelId] = useState<string>(
     initialSession?.selectedModelId ||
       (typeof defaultModel === 'string' ? defaultModel : (defaultModel as any)?.id || 'gemini-2.5-flash')

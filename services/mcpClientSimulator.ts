@@ -1,5 +1,5 @@
 import { McpApiKey } from '../types';
-import { saasStore } from './saasStore';
+import { mcpStoreService } from './mcpStoreService';
 
 export interface McpToolCallResult {
   tool: string;
@@ -83,7 +83,7 @@ export function executeMcpToolCall(
 
     const duration = Math.round(performance.now() - start);
 
-    saasStore.addSessionLog({
+    mcpStoreService.addSessionLog({
       agentName: 'MCP Web Client',
       method: 'tools/call',
       resourceOrTool: `${toolName}: ${JSON.stringify(args)}`,
@@ -101,7 +101,7 @@ export function executeMcpToolCall(
   } catch (err: any) {
     const duration = Math.round(performance.now() - start);
 
-    saasStore.addSessionLog({
+    mcpStoreService.addSessionLog({
       agentName: 'MCP Web Client',
       method: 'tools/call',
       resourceOrTool: `${toolName}: ${err.message}`,

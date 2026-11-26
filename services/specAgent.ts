@@ -7,7 +7,7 @@ import {
   AIModelDefinition
 } from '../types';
 import { GoogleGenAI } from '@google/genai';
-import { saasStore } from './saasStore';
+import { aiConfigService } from './aiConfigService';
 import { cryptoService } from './cryptoService';
 import { fetchAiProxy } from './aiProxyClient';
 import { buildCanonicalSpecsSuite, extractSectionFromDraft } from './specTemplates';
@@ -339,7 +339,7 @@ export class SpecAgent {
    * Helper to execute prompt against active AI Provider with intelligent auto-failover
    */
   private async executeModelPrompt(prompt: string): Promise<string> {
-    const aiProviders = saasStore.getAiProviders();
+    const aiProviders = aiConfigService.getAiProviders();
 
     // Priority candidates
     const candidates: { provider: any; modelId: string }[] = [];
@@ -833,7 +833,7 @@ Include the application route/screen table (route, component/screen, role, layou
   finalizeAndPackage(): GeneratedContent {
     const measuredTokens = this.totalInputTokens + this.totalOutputTokens;
     const tokenCost = measuredTokens > 0 ? measuredTokens : 28500;
-    saasStore.recordSpecGeneration(tokenCost);
+    aiConfigService.recordSpecGeneration(tokenCost);
 
     // Annotate _index.md with AI synthesis metadata
     if (this.compiledSpecs['_index.md']) {

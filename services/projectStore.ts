@@ -1,8 +1,7 @@
 import { ProjectInput, GeneratedContent, User } from '../types';
 import { synthesizeSpecsSuite } from './specGeneratorService';
-import { auditLogger } from './auditLogger';
-import { apiService } from './apiService';
-import { saasStore } from './saasStore';
+import { projectSyncService } from './projectSyncService';
+import { mcpStoreService } from './mcpStoreService';
 
 const STORAGE_PROJECTS_KEY = 'srs_genie_saved_projects';
 const STORAGE_SPECS_KEY = 'srs_genie_specs_hierarchies';
@@ -42,7 +41,7 @@ class ProjectStore {
 
   async syncFromServer() {
     try {
-      const { ok, projects: serverProjects } = await apiService.fetchProjectsWithStatus();
+      const { ok, projects: serverProjects } = await projectSyncService.fetchProjectsWithStatus();
       if (!ok) {
         return;
       }
@@ -156,7 +155,7 @@ class ProjectStore {
             strategicPlans: projectToSync.strategicPlans
           });
         }
-        apiService.saveProject({
+        projectSyncService.saveProject({
           id: projectToSync.id,
           userId: projectToSync.userId,
           tenantId: projectToSync.tenantId,
@@ -195,7 +194,7 @@ class ProjectStore {
     if (user && user.role === 'client') {
       const isOwner = (proj.userId && proj.userId === user.id) || (proj.tenantId && user.tenantId && proj.tenantId === user.tenantId);
       if (!isOwner) {
-        auditLogger.log({
+        projectSyncService.logAudit({
           actorId: user.id,
           actorEmail: user.email,
           actorRole: 'client',
@@ -241,7 +240,7 @@ class ProjectStore {
     this.projects = [newProj, ...this.projects];
     this.saveToStorage(newProj);
 
-    auditLogger.log({
+    projectSyncService.logAudit({
       actorId: input.userId || 'system',
       actorEmail: 'system',
       actorRole: 'client',
@@ -289,7 +288,7 @@ class ProjectStore {
 
     this.saveToStorage(record);
 
-    auditLogger.log({
+    projectSyncService.logAudit({
       actorId: userId || 'anonymous',
       actorEmail: user?.email || 'user',
       actorRole: user?.role || 'client',
@@ -375,10 +374,10 @@ class ProjectStore {
 
     // 3. Purge MCP Agent keys linked to this project
     if (targetProj) {
-      saasStore.deleteMcpKeysForProject(targetProj.id, targetProj.name);
+      mcpStoreService.deleteMcpKeysForProject(targetProj.id, targetProj.name);
     }
 
-    auditLogger.log({
+    projectSyncService.logAudit({
       actorId: 'user',
       action: 'project.deleted',
       status: 'SUCCESS',
@@ -387,7 +386,7 @@ class ProjectStore {
       details: `Project "${targetProj?.name || id}" and all associated specification files were purged.`
     });
 
-    apiService.deleteProject(id).catch(() => {});
+    projectSyncService.deleteProject(id).catch(() => {});
     this.notifyListeners();
     return this.projects.length < initialLen;
   }
