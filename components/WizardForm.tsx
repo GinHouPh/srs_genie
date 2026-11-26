@@ -350,12 +350,19 @@ export const WizardForm: React.FC<WizardFormProps> = ({
   } | null>(null);
   const [lastSavedTime, setLastSavedTime] = useState<string | null>(null);
 
-  const availableModels = aiConfigService.getAvailableModels();
+  const [availableModels, setAvailableModels] = useState(() => aiConfigService.getAvailableModels());
   const defaultModel = aiConfigService.getDefaultModel();
   const [selectedModelId, setSelectedModelId] = useState<string>(
     initialSession?.selectedModelId ||
       (typeof defaultModel === 'string' ? defaultModel : (defaultModel as any)?.id || 'gemini-2.5-flash')
   );
+
+  useEffect(() => {
+    if (!aiConfigService.subscribe) return;
+    return aiConfigService.subscribe(() => {
+      setAvailableModels(aiConfigService.getAvailableModels());
+    });
+  }, []);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);

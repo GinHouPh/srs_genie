@@ -13,7 +13,8 @@ import {
   CreditCard,
   Play,
   Pin,
-  PinOff
+  PinOff,
+  Cpu
 } from 'lucide-react';
 import { AppState, ProjectInput, ProjectSession, User } from '../types';
 import { projectStore, SavedProjectRecord } from '../services/projectStore';
@@ -26,8 +27,10 @@ interface DashboardProps {
   onOpenMcpHub?: () => void;
   onOpenAdmin?: () => void;
   onOpenSubscription?: () => void;
+  onOpenAiSettings?: () => void;
   onResumeSession?: (session: ProjectSession) => void;
   user?: User | null;
+  isOssMode?: boolean;
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({
@@ -37,8 +40,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onOpenMcpHub,
   onOpenAdmin,
   onOpenSubscription,
+  onOpenAiSettings,
   onResumeSession,
-  user
+  user,
+  isOssMode = false
 }) => {
   const [projects, setProjects] = useState<SavedProjectRecord[]>([]);
   const [sessions, setSessions] = useState<ProjectSession[]>([]);
@@ -184,9 +189,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
         <div className="stat">
           <span className="stat__value text-white">
-            {isClient ? (user?.plan ? user.plan.toUpperCase() : 'PRO') : 'ADMIN'}
+            {isOssMode ? 'MIT OSS' : isClient ? (user?.plan ? user.plan.toUpperCase() : 'PRO') : 'ADMIN'}
           </span>
-          <span className="stat__label">Active Service Level</span>
+          <span className="stat__label">{isOssMode ? 'Edition' : 'Active Service Level'}</span>
         </div>
       </div>
 
@@ -235,8 +240,34 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
         </div>
 
-        {/* Business Owner / Staff sees Admin Console */}
-        {isBusinessOwnerOrStaff ? (
+        {/* Business Owner / Staff sees Admin Console; OSS sees AI Settings; Client sees Subscription */}
+        {isOssMode ? (
+          <div
+            onClick={onOpenAiSettings}
+            className="agape-card p-6 flex flex-col justify-between cursor-pointer group"
+          >
+            <div>
+              <div className="w-10 h-10 bg-box border border-line flex items-center justify-center text-accent mb-4 group-hover:border-accent transition-colors">
+                <Cpu className="w-5 h-5" />
+              </div>
+              <div className="flex items-center justify-between mb-1">
+                <span className="font-display text-xs uppercase tracking-[0.2em] text-accent font-semibold">
+                  BYOK Providers
+                </span>
+                <span className="badge--on text-[10px]">Local</span>
+              </div>
+              <h3 className="font-display text-lg font-semibold text-white tracking-[0.06em] uppercase mb-2 group-hover:text-accent transition-colors">
+                AI Model Keys
+              </h3>
+              <p className="font-body text-xs text-muted leading-relaxed">
+                Configure Gemini, OpenAI, Anthropic, DeepSeek, Groq, or local Ollama keys stored safely in your browser.
+              </p>
+            </div>
+            <div className="mt-4 pt-4 border-t border-line flex items-center text-xs font-display uppercase tracking-[0.16em] text-accent">
+              Configure AI Keys <ArrowRight className="w-3.5 h-3.5 ml-1" />
+            </div>
+          </div>
+        ) : isBusinessOwnerOrStaff ? (
           <div
             onClick={onOpenAdmin}
             className="agape-card p-6 flex flex-col justify-between cursor-pointer group"

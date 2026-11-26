@@ -655,13 +655,15 @@ export const CoreApp: React.FC<CoreAppProps> = ({
             {appState === AppState.DASHBOARD && (user || isOssMode) && (
               <div className="w-full animate-in fade-in duration-500">
                 <Dashboard
-                  user={isOssMode ? null : user}
+                  user={user}
+                  isOssMode={isOssMode}
                   onNewProject={handleStartNew}
                   onSelectProject={handleSelectExistingProject}
                   onDeleteProject={handleDeleteProject}
                   onOpenMcpHub={() => setAppState(AppState.MCP_HUB)}
                   onOpenAdmin={onNavigateToAdmin}
                   onOpenSubscription={onOpenClientSubscription}
+                  onOpenAiSettings={onOpenAiSettings}
                   onResumeSession={handleResumeSession}
                 />
               </div>

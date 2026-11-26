@@ -45,7 +45,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
           <div className="max-w-4xl relative z-10">
             <div className="eyebrow mb-4">
-              AI Software Architecture // SaaS Documentation Platform
+              {isOssMode
+                ? 'AI Software Architecture // Open-Source Specification Engine'
+                : 'AI Software Architecture // SaaS Documentation Platform'}
             </div>
 
             <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl font-semibold text-white tracking-[0.03em] uppercase leading-[1.08] mb-6">
@@ -438,7 +440,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             Ready to Supercharge Your AI Coding Workflow?
           </h2>
           <p className="font-body text-sm text-muted max-w-lg mx-auto">
-            Create your account in 30 seconds and generate comprehensive, hallucination-free specification suites.
+            {isOssMode
+              ? 'Launch the local workspace immediately and generate comprehensive, hallucination-free specification suites with your own API keys.'
+              : 'Create your account in 30 seconds and generate comprehensive, hallucination-free specification suites.'}
           </p>
           <div className="pt-2">
             <button
@@ -459,7 +463,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             SRS <span className="text-accent">GENIE</span>
           </span>
           <span className="text-line">|</span>
-          <span>© {new Date().getFullYear()} SRS Genie AI Inc. All rights reserved.</span>
+          <span>
+            {isOssMode
+              ? `© ${new Date().getFullYear()} SRS Genie Contributors · MIT License.`
+              : `© ${new Date().getFullYear()} SRS Genie AI Inc. All rights reserved.`}
+          </span>
         </div>
 
         <div className="flex items-center gap-6 font-display uppercase tracking-[0.14em] text-[11px]">

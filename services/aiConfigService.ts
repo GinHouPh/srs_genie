@@ -12,6 +12,7 @@ export interface AIConfigAdapter {
   getDefaultModel(): string;
   getDefaultModelDefinition(): AvailableAIModel | null;
   recordSpecGeneration(tokens?: number): void;
+  subscribe?(listener: () => void): () => void;
 }
 
 const OSS_PROVIDERS_STORAGE_KEY = 'srs_genie_oss_ai_providers';
@@ -248,5 +249,6 @@ export const aiConfigService: AIConfigAdapter = {
   getAvailableModels: () => activeAdapter.getAvailableModels(),
   getDefaultModel: () => activeAdapter.getDefaultModel(),
   getDefaultModelDefinition: () => activeAdapter.getDefaultModelDefinition(),
-  recordSpecGeneration: (tokens?: number) => activeAdapter.recordSpecGeneration(tokens)
+  recordSpecGeneration: (tokens?: number) => activeAdapter.recordSpecGeneration(tokens),
+  subscribe: (listener: () => void) => (activeAdapter.subscribe ? activeAdapter.subscribe(listener) : () => {})
 };
