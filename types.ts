@@ -412,7 +412,25 @@ export enum AppState {
   ADMIN_CONSOLE = 'ADMIN_CONSOLE',
   MCP_HUB = 'MCP_HUB',
   BILLING = 'BILLING',
-  PROFILE = 'PROFILE'
+  PROFILE = 'PROFILE',
+  SETUP_WIZARD = 'SETUP_WIZARD'
+}
+
+export interface InstallStatusResponse {
+  success: boolean;
+  installed: boolean;
+  installerPresent: boolean;
+  configExists?: boolean;
+  isLocal?: boolean;
+  licenseActive?: boolean;
+  adminConfigured?: boolean;
+  devFallback?: boolean;
+  requirements?: {
+    phpVersion: string;
+    phpOk: boolean;
+    apiWritable: boolean;
+    extensions: Record<string, boolean>;
+  };
 }
 
 // Persistent Project Session Management

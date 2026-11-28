@@ -217,3 +217,66 @@ Errors:
 **Errors:**
 - 403 FORBIDDEN — insufficient role
 - 422 DOMAIN_RULE_VIOLATION — DR-00X
+
+---
+
+## Setup & First-Run Installer Endpoints (`/api/install.php`)
+
+> All mutating actions (`test_db`, `setup_db`, `activate_license`, `create_admin`, `save_settings`, `finalize`) are strictly blocked with `403 FORBIDDEN` (`ALREADY_INSTALLED`) once `api/.installed` exists.
+
+### GET /api/install.php?action=status
+**Description:** Returns installation state and PHP server pre-flight requirements.
+**Auth:** none (safe diagnostic only)
+
+**Response 200:**
+```json
+{
+  "success": true,
+  "installed": false,
+  "installerPresent": true,
+  "configExists": false,
+  "isLocal": false,
+  "requirements": {
+    "phpVersion": "8.3.33",
+    "phpOk": true,
+    "apiWritable": true,
+    "extensions": {
+      "pdo_mysql": true,
+      "curl": true,
+      "openssl": true,
+      "mbstring": true,
+      "json": true
+    }
+  }
+}
+```
+
+### POST /api/install.php?action=test_db
+**Description:** Tests MySQL PDO connectivity with provided credentials without writing files.
+**Request body:** `{ "db_host": "string", "db_name": "string", "db_user": "string", "db_pass": "string" }`
+**Response 200:** `{ "success": true, "message": "Database connection successful." }`
+
+### POST /api/install.php?action=setup_db
+**Description:** Writes `api/config.php` and runs `ensureDatabaseSchema($pdo)` to auto-migrate all tables.
+**Request body:** `{ "db_host": "string", "db_name": "string", "db_user": "string", "db_pass": "string" }`
+**Response 200:** `{ "success": true, "tables": ["users", "projects", "..."] }`
+
+### POST /api/install.php?action=activate_license
+**Description:** Mandatory license verification against Agape Central Licensing Server (or local sandbox mode on localhost). Cannot be skipped.
+**Request body:** `{ "license_key": "string (required)" }`
+**Response 200:** `{ "success": true, "valid": true, "tier": "string", "channel": "string", "buyer": "string", "message": "string" }`
+
+### POST /api/install.php?action=create_admin
+**Description:** Creates or updates the initial super-admin account in `users`.
+**Request body:** `{ "name": "string", "email": "string", "password": "string (min 8 chars)", "company": "string (optional)" }`
+**Response 200:** `{ "success": true, "admin": { "id": "string", "email": "string", "name": "string" } }`
+
+### POST /api/install.php?action=save_settings
+**Description:** Optional quick-setup for application name and default Gemini API key stored in `saas_settings`.
+**Request body:** `{ "app_name": "string (optional)", "gemini_api_key": "string (optional)" }`
+**Response 200:** `{ "success": true }`
+
+### POST /api/install.php?action=finalize
+**Description:** Verifies DB config, active license, and admin user exist; writes `api/.installed` lock file; optionally deletes `api/install.php` when `delete_installer` is true.
+**Request body:** `{ "delete_installer": true }`
+**Response 200:** `{ "success": true, "installed": true, "installerDeleted": true, "message": "string" }`

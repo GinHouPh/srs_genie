@@ -17,7 +17,7 @@ updated: YYYY-MM-DD
 
 | Total Tasks | Todo | Claimed | In Progress | In Review | Done | Blocked |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| 6 | 6 | 0 | 0 | 0 | 0 | 0 |
+| 8 | 6 | 0 | 0 | 0 | 2 | 0 |
 
 ---
 
@@ -31,6 +31,8 @@ updated: YYYY-MM-DD
 | `TASK-004` | Implement [Resource] CRUD API | todo | M | — | — | `TASK-003` | — |
 | `TASK-005` | Build [Resource] List Page | todo | S | — | — | `TASK-004` | — |
 | `TASK-006` | Build [Resource] Form Page | todo | M | — | — | `TASK-005` | — |
+| `TASK-007` | Implement PHP Installer API & Lock Guard | done | M | `ag-20261129-014537` | 2026-11-29T00:16:00Z | — | — |
+| `TASK-008` | Implement React SetupWizard & First-Run Gate | done | M | `ag-20261129-014537` | 2026-11-29T00:16:00Z | `TASK-007` | — |
 
 ---
 
@@ -187,6 +189,56 @@ updated: YYYY-MM-DD
     - `src/modules/**`
     - `.specs/**`
 - **Verification target:** Validates fields with Zod; supports both create and edit modes; handles inline field errors and global submission error.
+- **Review required:** yes
+- **Reviewer:** —
+- **Completion evidence:** —
+
+---
+
+### TASK-007: Implement PHP Installer API & Lock Guard
+- **Status:** claimed
+- **Complexity:** M (2–4 hours)
+- **Governs:** First-Run Web Installer Backend
+- **Spec refs:** `contracts/api_contracts.md` (`/api/install.php`)
+- **Depends on:** —
+- **Required capabilities:** `backend`, `php`, `security`
+- **Claimed by:** `ag-20261129-014537`
+- **Claimed at:** 2026-11-28T20:16:00Z
+- **Lease expires:** 2026-11-29T00:16:00Z
+- **Scope boundary:**
+  - **INCLUDED:**
+    - `public/api/install.php`
+    - `public/api/config.example.php`
+    - `public/.htaccess`
+  - **EXCLUDED:**
+    - `components/**`
+    - `services/**`
+- **Verification target:** `php -l public/api/install.php` passes; lock file prevents re-running mutating actions once `api/.installed` exists.
+- **Review required:** yes
+- **Reviewer:** —
+- **Completion evidence:** —
+
+---
+
+### TASK-008: Implement React SetupWizard & First-Run Gate
+- **Status:** claimed
+- **Complexity:** M (2–4 hours)
+- **Governs:** First-Run Web Installer UI
+- **Spec refs:** `contracts/ui_contracts.md` (`SetupWizard`) · `contracts/api_contracts.md`
+- **Depends on:** TASK-007
+- **Required capabilities:** `frontend`, `react`, `typescript`
+- **Claimed by:** `ag-20261129-014537`
+- **Claimed at:** 2026-11-28T20:16:00Z
+- **Lease expires:** 2026-11-29T00:16:00Z
+- **Scope boundary:**
+  - **INCLUDED:**
+    - `components/SetupWizard.tsx`
+    - `services/apiService.ts`
+    - `types.ts`
+    - `App.tsx`
+  - **EXCLUDED:**
+    - `public/api/**`
+- **Verification target:** `npx tsc --noEmit` and `npm run build` succeed with zero errors; mandatory license step cannot be skipped.
 - **Review required:** yes
 - **Reviewer:** —
 - **Completion evidence:** —

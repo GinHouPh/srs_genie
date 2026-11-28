@@ -153,3 +153,30 @@ type [EntityName] = {
   [fk_field_id]: string;
 };
 ```
+
+---
+
+## First-Run Installer Wizard
+
+### SetupWizard
+**Route / AppState:** `AppState.SETUP_WIZARD` (automatically rendered on boot when `/api/install.php?action=status` reports `installed === false`)
+**API calls:**
+- `GET /api/install.php?action=status`
+- `POST /api/install.php?action=test_db`
+- `POST /api/install.php?action=setup_db`
+- `POST /api/install.php?action=activate_license` (mandatory, non-skippable)
+- `POST /api/install.php?action=create_admin`
+- `POST /api/install.php?action=save_settings`
+- `POST /api/install.php?action=finalize`
+
+**Props:**
+- `initialStatus`: `InstallStatusResponse` — pre-flight status from `/api/install.php?action=status`
+- `onInstallComplete`: `(installerDeleted: boolean) => void` — called after finalize succeeds to unlock the main application
+
+**Steps (6-step linear wizard):**
+1. **Server Check:** PHP >= 8.1, required extensions (`pdo_mysql`, `curl`, `openssl`, `mbstring`, `json`), and `api/` writeability.
+2. **Database Setup:** Host, DB Name, Username, Password with "Test Connection" and "Save & Migrate".
+3. **License Activation (Mandatory):** Envato Purchase Code or Agape License Key. Cannot proceed without verified activation.
+4. **Admin Account:** Name, Email, Password (min 8 chars), Confirm Password, Company (optional).
+5. **Quick Config (Optional):** Brand/App Name and Gemini API Key (can be skipped).
+6. **Finalize & Lock:** Checkbox to auto-delete `api/install.php` (checked by default) + "Complete Setup & Launch App" button.

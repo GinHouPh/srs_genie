@@ -8,6 +8,7 @@
   RewriteBase /
 
   # 1. Route API endpoints to PHP handlers
+  RewriteRule ^api/install$ api/install.php [L,QSA]
   RewriteRule ^api/health$ api/health.php [L,QSA]
   RewriteRule ^api/auth(/.*)?$ api/auth.php [L,QSA]
   RewriteRule ^api/projects(/.*)?$ api/projects.php [L,QSA]

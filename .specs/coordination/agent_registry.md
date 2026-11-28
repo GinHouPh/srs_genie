@@ -18,6 +18,7 @@ updated: YYYY-MM-DD
 | Session ID | Platform | Agent Role | Worktree Branch | Status | Started At (UTC) | Last Heartbeat (UTC) | Current Task |
 | :--- | :--- | :--- | :--- | :---: | :--- | :--- | :--- |
 | `example-session-001` | Antigravity | orchestrator | `main` | completed | 2026-11-23T20:00:00Z | 2026-11-23T20:50:00Z | — |
+| `ag-20261129-014537` | Antigravity | fullstack | `agent/ag-20261129-014537` | completed | 2026-11-28T20:15:37Z | 2026-11-28T20:21:30Z | `TASK-007`, `TASK-008` |
 
 ---
 

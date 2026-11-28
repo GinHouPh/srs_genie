@@ -249,5 +249,36 @@ export const apiService = {
     } catch {
       return false;
     }
+  },
+
+  // FIRST-RUN INSTALLER WIZARD
+  async getInstallStatus(): Promise<any> {
+    try {
+      const res = await fetch('/api/install.php?action=status');
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || !contentType.includes('application/json')) {
+        return { success: true, installed: true, installerPresent: false, devFallback: true };
+      }
+      return await res.json();
+    } catch {
+      return { success: true, installed: true, installerPresent: false, devFallback: true };
+    }
+  },
+
+  async installerPost(action: string, payload: Record<string, any>): Promise<any> {
+    try {
+      const res = await fetch(`/api/install.php?action=${encodeURIComponent(action)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok && data.success === undefined) {
+        return { success: false, ...data };
+      }
+      return data;
+    } catch (e: any) {
+      return { success: false, message: e.message || 'Network error communicating with installer API.' };
+    }
   }
 };

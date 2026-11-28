@@ -9,7 +9,7 @@ import { AdminConsole } from './components/admin/AdminConsole';
 import { McpHub } from './components/McpHub';
 import { ClientBillingPage } from './components/ClientBillingPage';
 import { UserProfilePage } from './components/UserProfilePage';
-import { AppState, ProjectInput, GeneratedContent, User, SubscriptionTier, GenerationProgressState, GenerationPhase, GenerationPhaseId, ProjectSession, PreviewSessionState, SRSFormData } from './types';
+import { AppState, ProjectInput, GeneratedContent, User, SubscriptionTier, GenerationProgressState, GenerationPhase, GenerationPhaseId, ProjectSession, PreviewSessionState, SRSFormData, InstallStatusResponse } from './types';
 import { generateComprehensiveSpecPackage, downloadSpecsZip } from './services/specGeneratorService';
 import { AgentGenerationViewport } from './components/AgentGenerationViewport';
 import { authService } from './services/authService';
@@ -20,6 +20,8 @@ import { ShieldAlert } from 'lucide-react';
 import { licenseService } from './services/licenseService';
 import { LicenseActivationModal } from './components/LicenseActivationModal';
 import { ProductActivationGate } from './components/ProductActivationGate';
+import { SetupWizard } from './components/SetupWizard';
+import { apiService } from './services/apiService';
 
 function buildGeneratedContentFromProject(proj: SavedProjectRecord): GeneratedContent {
   return {
@@ -80,6 +82,13 @@ export default function App() {
   const [businessSettings, setBusinessSettings] = useState(() => saasStore.getBusinessSettings());
   const [licenseInfo, setLicenseInfo] = useState(() => licenseService.getLicenseInfo());
   const [showLicenseModal, setShowLicenseModal] = useState<boolean>(false);
+  const [installStatus, setInstallStatus] = useState<InstallStatusResponse | null>(null);
+
+  useEffect(() => {
+    apiService.getInstallStatus().then((status) => {
+      setInstallStatus(status);
+    });
+  }, []);
 
   const initialRestored = React.useMemo(() => {
     const cur = authService.getCurrentUser();
@@ -690,9 +699,27 @@ export default function App() {
         </div>
       )}
 
+      {/* Installer Still Present Security Warning (Admin Only) */}
+      {installStatus?.installed && installStatus?.installerPresent && user?.role === 'admin' && (
+        <div className="w-full bg-amber-500/15 text-amber-300 py-2 px-4 text-xs font-display flex items-center justify-center gap-2 relative z-40 border-b border-amber-500/40">
+          <ShieldAlert className="w-4 h-4 shrink-0 text-amber-400" />
+          <span>
+            <strong>SECURITY NOTICE:</strong> <code className="text-white">api/install.php</code> is still present on the server. Although locked by <code className="text-white">api/.installed</code>, we recommend deleting it from your server.
+          </span>
+        </div>
+      )}
+
       <main className="flex-1 flex flex-col items-center justify-start relative z-10 w-full">
-        {/* If the installation is unactivated, hard-lock the application behind ProductActivationGate */}
-        {!licenseInfo.isLicensed ? (
+        {/* First-Run Installer Wizard (Takes precedence before app & activation gate) */}
+        {installStatus && !installStatus.installed ? (
+          <SetupWizard
+            initialStatus={installStatus}
+            onInstallComplete={(installerDeleted) => {
+              setInstallStatus((prev) => prev ? { ...prev, installed: true, installerPresent: !installerDeleted } : { success: true, installed: true, installerPresent: !installerDeleted });
+              licenseService.fetchLicenseStatus();
+            }}
+          />
+        ) : !licenseInfo.isLicensed ? (
           <ProductActivationGate
             onActivationSuccess={() => {
               licenseService.fetchLicenseStatus();

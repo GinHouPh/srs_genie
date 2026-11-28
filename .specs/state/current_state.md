@@ -28,7 +28,10 @@ updated: YYYY-MM-DD HH:MM UTC
 
 <!-- Agents add and update their active session blocks here. Prune once merged to main. -->
 
-*(No active sessions currently running. Ready for agent onboarding.)*
+### Session `ag-20261129-014537` (Antigravity)
+- **Worktree:** `../wt-ag-20261129-014537` (`agent/ag-20261129-014537`)
+- **Completed Tasks:** `TASK-007`, `TASK-008` (First-Run Web Installer Wizard with mandatory License Activation)
+- **Status:** Verified (`php -l`, `tsc --noEmit`, `vite build` passed); ready for merge to `main`.
 
 ---
 
