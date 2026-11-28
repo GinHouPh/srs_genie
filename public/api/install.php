@@ -90,19 +90,30 @@ if ($action === 'status') {
 
     $licenseActive = false;
     $adminConfigured = false;
+    $dbConnected = false;
 
     if ($configExists && !$isInstalled) {
         try {
-            require_once __DIR__ . '/license_check.php';
-            $lic = SRSLocalLicenseGate::verifyActiveLicense();
-            $licenseActive = !empty($lic['valid']);
+            $cfg = require CONFIG_FILE_PATH;
+            if (is_array($cfg) && !empty($cfg['db_host']) && !empty($cfg['db_name']) && !empty($cfg['db_user'])) {
+                $pdo = createTestPdo(
+                    (string)$cfg['db_host'],
+                    (string)$cfg['db_name'],
+                    (string)$cfg['db_user'],
+                    (string)($cfg['db_pass'] ?? '')
+                );
+                $dbConnected = true;
 
-            $pdo = getDbConnection();
-            $stmt = $pdo->query("SELECT email FROM users WHERE role = 'admin' LIMIT 1");
-            $adminRow = $stmt ? $stmt->fetch() : false;
-            $adminConfigured = $adminRow && ($adminRow['email'] !== 'admin@srsgenie.ai');
+                require_once __DIR__ . '/license_check.php';
+                $lic = SRSLocalLicenseGate::verifyActiveLicense();
+                $licenseActive = !empty($lic['valid']);
+
+                $stmt = $pdo->query("SELECT email FROM users WHERE role = 'admin' LIMIT 1");
+                $adminRow = $stmt ? $stmt->fetch() : false;
+                $adminConfigured = $adminRow && ($adminRow['email'] !== 'admin@srsgenie.ai');
+            }
         } catch (Throwable $e) {
-            // DB may not be reachable yet
+            // DB may not be configured or reachable yet; allow SetupWizard to load
         }
     }
 
@@ -111,6 +122,7 @@ if ($action === 'status') {
         'installed'        => $isInstalled,
         'installerPresent' => true,
         'configExists'     => $configExists,
+        'dbConnected'      => $dbConnected,
         'isLocal'          => isLocalHostEnv(),
         'licenseActive'    => $licenseActive,
         'adminConfigured'  => $adminConfigured,
