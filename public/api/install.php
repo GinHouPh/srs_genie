@@ -386,18 +386,57 @@ if ($action === 'save_settings') {
     $pdo = getDbConnection();
 
     if ($appName !== '') {
-        $stmt = $pdo->prepare("SELECT value_json FROM saas_settings WHERE key_name = 'srs_business_settings' LIMIT 1");
+        $stmt = $pdo->prepare("SELECT value_json FROM saas_settings WHERE key_name = 'business_settings' LIMIT 1");
         $stmt->execute();
         $row = $stmt->fetch();
         $settings = ($row && !empty($row['value_json'])) ? (json_decode($row['value_json'], true) ?: []) : [];
-        $settings['appName'] = $appName;
-        $save = $pdo->prepare("REPLACE INTO saas_settings (key_name, value_json) VALUES ('srs_business_settings', ?)");
+        $settings['brandName'] = $appName;
+        $settings['companyName'] = $appName;
+        $save = $pdo->prepare("REPLACE INTO saas_settings (key_name, value_json) VALUES ('business_settings', ?)");
         $save->execute([json_encode($settings)]);
     }
 
     if ($geminiKey !== '') {
-        $save = $pdo->prepare("REPLACE INTO saas_settings (key_name, value_json) VALUES ('srs_installer_gemini_key', ?)");
-        $save->execute([json_encode(['apiKey' => $geminiKey, 'updatedAt' => date('c')])]);
+        $stmt = $pdo->prepare("SELECT value_json FROM saas_settings WHERE key_name = 'ai_providers' LIMIT 1");
+        $stmt->execute();
+        $row = $stmt->fetch();
+        $providers = ($row && !empty($row['value_json'])) ? (json_decode($row['value_json'], true) ?: []) : [];
+        $found = false;
+        foreach ($providers as &$prov) {
+            if (($prov['id'] ?? '') === 'prov_google' || ($prov['type'] ?? '') === 'google') {
+                $prov['apiKey'] = $geminiKey;
+                $prov['isActive'] = true;
+                $prov['isDefault'] = true;
+                $found = true;
+                break;
+            }
+        }
+        unset($prov);
+        if (!$found) {
+            $providers[] = [
+                'id' => 'prov_google',
+                'name' => 'Google Gemini',
+                'type' => 'google',
+                'apiKey' => $geminiKey,
+                'isActive' => true,
+                'isDefault' => true,
+                'createdAt' => date('Y-m-d'),
+                'updatedAt' => date('Y-m-d'),
+                'models' => [[
+                    'id' => 'gemini-2.5-flash',
+                    'name' => 'Gemini 2.5 Flash',
+                    'providerId' => 'prov_google',
+                    'providerName' => 'Google Gemini',
+                    'contextWindow' => '1,000,000 Tokens',
+                    'speed' => 'Ultra Fast',
+                    'recommendedFor' => 'Autonomous architectural specs & atomic vibe tasks',
+                    'isEnabled' => true,
+                    'isDefault' => true,
+                ]],
+            ];
+        }
+        $save = $pdo->prepare("REPLACE INTO saas_settings (key_name, value_json) VALUES ('ai_providers', ?)");
+        $save->execute([json_encode($providers)]);
     }
 
     installerRespond(200, ['success' => true, 'message' => 'Initial settings saved.']);
