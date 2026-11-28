@@ -635,6 +635,32 @@ export default function App() {
     user?.role !== 'staff' &&
     appState !== AppState.ADMIN_CONSOLE;
 
+  if (installStatus === null) {
+    return (
+      <div className="min-h-screen bg-ink flex items-center justify-center font-display text-xs uppercase tracking-widest text-muted">
+        Initializing SRS Genie...
+      </div>
+    );
+  }
+
+  if (!installStatus.installed) {
+    return (
+      <div className="min-h-screen bg-ink font-body text-body selection:bg-accent selection:text-white">
+        <SetupWizard
+          initialStatus={installStatus}
+          onInstallComplete={(installerDeleted) => {
+            setInstallStatus((prev) =>
+              prev
+                ? { ...prev, installed: true, installerPresent: !installerDeleted }
+                : { success: true, installed: true, installerPresent: !installerDeleted }
+            );
+            licenseService.fetchLicenseStatus();
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-ink flex flex-col pt-16 relative overflow-hidden font-body text-body selection:bg-accent selection:text-white">
       {/* Background Architectural Grid Lines */}
@@ -710,16 +736,8 @@ export default function App() {
       )}
 
       <main className="flex-1 flex flex-col items-center justify-start relative z-10 w-full">
-        {/* First-Run Installer Wizard (Takes precedence before app & activation gate) */}
-        {installStatus && !installStatus.installed ? (
-          <SetupWizard
-            initialStatus={installStatus}
-            onInstallComplete={(installerDeleted) => {
-              setInstallStatus((prev) => prev ? { ...prev, installed: true, installerPresent: !installerDeleted } : { success: true, installed: true, installerPresent: !installerDeleted });
-              licenseService.fetchLicenseStatus();
-            }}
-          />
-        ) : !licenseInfo.isLicensed ? (
+        {/* If the installation is unactivated, hard-lock the application behind ProductActivationGate */}
+        {!licenseInfo.isLicensed ? (
           <ProductActivationGate
             onActivationSuccess={() => {
               licenseService.fetchLicenseStatus();
