@@ -638,6 +638,7 @@ export default function App() {
               generationCheckpoint: liveCheckpoint
             });
             if (updatedSess) setActiveSession(updatedSess);
+            projectStore.saveGenerationCheckpoint(projectPayload, liveCheckpoint, user);
           }
         }
       );
@@ -696,6 +697,7 @@ export default function App() {
           generationCheckpoint: liveCheckpoint
         });
         if (pausedSess) setActiveSession(pausedSess);
+        projectStore.saveGenerationCheckpoint(projectPayload, liveCheckpoint, user);
 
         setGenerationProgress(prev => ({
           ...prev,

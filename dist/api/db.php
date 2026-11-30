@@ -74,12 +74,23 @@ function ensureDatabaseSchema(PDO $pdo) {
             form_data LONGTEXT NULL,
             content LONGTEXT NULL,
             vibe_tasks LONGTEXT NULL,
+            checkpoint_json LONGTEXT NULL,
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             INDEX idx_proj_user (user_id),
             INDEX idx_proj_tenant (tenant_id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     ");
+
+    // Auto-migrate checkpoint_json column for existing installations
+    try {
+        $colCheck = $pdo->query("SHOW COLUMNS FROM projects LIKE 'checkpoint_json'")->fetch();
+        if (!$colCheck) {
+            $pdo->exec("ALTER TABLE projects ADD COLUMN checkpoint_json LONGTEXT NULL AFTER vibe_tasks");
+        }
+    } catch (Throwable $e) {
+        // Ignore if database driver does not support SHOW COLUMNS
+    }
 
     // 3. SaaS Settings (Stores business settings, plans, AI providers, blacklist)
     $pdo->exec("
