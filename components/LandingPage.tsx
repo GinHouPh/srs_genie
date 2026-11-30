@@ -13,7 +13,15 @@ import {
   FileCode,
   FileArchive,
   Lock,
-  Globe
+  Globe,
+  FileText,
+  Sliders,
+  BarChart3,
+  CreditCard,
+  ShieldBan,
+  BookOpen,
+  CheckSquare,
+  Key
 } from 'lucide-react';
 import { saasStore } from '../services/saasStore';
 import { SubscriptionTier } from '../types';
@@ -49,7 +57,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
           <div className="max-w-4xl relative z-10">
             <div className="eyebrow mb-4">
-              AI Software Architecture // SaaS Documentation Platform
+              Autonomous Specification Engineering // Multi-Agent SaaS Platform
             </div>
 
             <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl font-semibold text-white tracking-[0.03em] uppercase leading-[1.08] mb-6">
@@ -58,8 +66,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </h1>
 
             <p className="font-body text-base sm:text-lg text-muted max-w-2xl leading-relaxed mb-8">
-              Transform product requirements into a comprehensive 33-file <code className="text-white bg-box px-2 py-0.5 font-mono text-sm">.specs</code> suite + <code className="text-accent bg-box px-2 py-0.5 font-mono text-sm">AGENTS.md</code> manifest. 
-              Eliminate hallucinations and empower autonomous AI agents like Cursor IDE, Windsurf, Claude Code, and Antigravity to collaborate concurrently with zero drift.
+              Transform product ideas through a 15-section intake wizard into a 33-file <code className="text-white bg-box px-2 py-0.5 font-mono text-sm">.specs</code> suite, <code className="text-accent bg-box px-2 py-0.5 font-mono text-sm">AGENTS.md</code> manifest, IEEE 830 formal SRS, 9 strategic planning docs, and AI-ready Vibe Tasks—powered by Multi-Provider AI and a live MCP Gateway.
             </p>
 
             <div className="flex flex-wrap items-center gap-4">
@@ -72,17 +79,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </button>
 
               <a
-                href="#pricing"
+                href="#features"
                 className="btn btn--ghost"
               >
-                View Plans & Pricing
+                Explore All Features
               </a>
 
               <a
-                href="#specs-architecture"
+                href="#pricing"
                 className="btn btn--ghost text-muted hover:text-white"
               >
-                Explore Multi-Agent Specs
+                View Plans & Pricing
               </a>
 
               <a
@@ -103,19 +110,156 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           <div className="stat">
             <span className="stat__value text-white">33</span>
-            <span className="stat__label">Atomic .Specs Documents</span>
+            <span className="stat__label">Atomic .Specs Files + AGENTS.md</span>
           </div>
           <div className="stat">
-            <span className="stat__value text-accent">100%</span>
-            <span className="stat__label">Multi-Agent Readiness</span>
+            <span className="stat__value text-accent">9</span>
+            <span className="stat__label">Strategic Planning Documents</span>
           </div>
           <div className="stat">
-            <span className="stat__value text-white">AGENTS.md</span>
-            <span className="stat__label">Open Standard Manifest</span>
+            <span className="stat__value text-white">15</span>
+            <span className="stat__label">Structured Intake Sections</span>
           </div>
           <div className="stat">
-            <span className="stat__value text-accent">Zero</span>
-            <span className="stat__label">Context Drift & Conflicts</span>
+            <span className="stat__value text-accent">IEEE 830</span>
+            <span className="stat__label">Formal SRS + Live MCP Sync</span>
+          </div>
+        </div>
+      </section>
+
+      {/* 2.5 COMPLETE CORE PRODUCT CAPABILITIES */}
+      <section id="features" className="shell scroll-mt-24 space-y-8">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-line">
+          <div>
+            <div className="eyebrow mb-2">End-to-End Engineering Workflow</div>
+            <h2 className="font-display text-3xl sm:text-4xl font-semibold text-white tracking-[0.04em] uppercase">
+              Complete Core Product Features
+            </h2>
+          </div>
+          <p className="font-body text-xs text-muted max-w-md">
+            Everything from structured requirement capture and multi-provider AI synthesis to formal IEEE 830 exports, IDE rules, and resumable checkpoints.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="agape-card p-6 flex flex-col justify-between group">
+            <div>
+              <div className="w-10 h-10 bg-box border border-line flex items-center justify-center text-accent mb-4 group-hover:border-accent transition-colors">
+                <Sliders className="w-5 h-5" />
+              </div>
+              <div className="font-display text-xs uppercase tracking-[0.2em] text-accent font-semibold mb-1">
+                Guided Intake
+              </div>
+              <h3 className="font-display text-lg font-semibold text-white tracking-[0.06em] uppercase mb-2">
+                15-Section Structured Wizard
+              </h3>
+              <p className="font-body text-xs text-muted leading-relaxed">
+                Capture overview, portals, core features, user roles, UI/UX, tech stack, integrations, security, scalability, deployment, QA, migration, constraints, and risks—with Markdown preview, file attachments, auto-saved drafts, and resumable generation checkpoints.
+              </p>
+            </div>
+            <div className="mt-4 pt-4 border-t border-line text-xs font-mono text-muted">
+              Auto-Save Drafts · Checkpoint Resume
+            </div>
+          </div>
+
+          <div className="agape-card p-6 flex flex-col justify-between group">
+            <div>
+              <div className="w-10 h-10 bg-box border border-line flex items-center justify-center text-accent mb-4 group-hover:border-accent transition-colors">
+                <FileText className="w-5 h-5" />
+              </div>
+              <div className="font-display text-xs uppercase tracking-[0.2em] text-accent font-semibold mb-1">
+                Standards Compliant
+              </div>
+              <h3 className="font-display text-lg font-semibold text-white tracking-[0.06em] uppercase mb-2">
+                Consolidated IEEE 830 Formal SRS
+              </h3>
+              <p className="font-body text-xs text-muted leading-relaxed">
+                Automatically compiles your project architecture, functional requirements, non-functional constraints, and data models into a formal, print-ready IEEE 830 Software Requirement Specification.
+              </p>
+            </div>
+            <div className="mt-4 pt-4 border-t border-line text-xs font-mono text-muted">
+              Print / PDF Ready · Full Traceability
+            </div>
+          </div>
+
+          <div className="agape-card p-6 flex flex-col justify-between group">
+            <div>
+              <div className="w-10 h-10 bg-box border border-line flex items-center justify-center text-accent mb-4 group-hover:border-accent transition-colors">
+                <BookOpen className="w-5 h-5" />
+              </div>
+              <div className="font-display text-xs uppercase tracking-[0.2em] text-accent font-semibold mb-1">
+                Executive Blueprints
+              </div>
+              <h3 className="font-display text-lg font-semibold text-white tracking-[0.06em] uppercase mb-2">
+                9 Strategic Planning Documents
+              </h3>
+              <p className="font-body text-xs text-muted leading-relaxed">
+                Generates <code className="text-white font-mono">project_plan.md</code>, <code className="text-white font-mono">PRD.md</code>, <code className="text-white font-mono">designs.md</code>, <code className="text-white font-mono">architecture.md</code>, <code className="text-white font-mono">tech_spec.md</code>, <code className="text-white font-mono">roadmap.md</code>, <code className="text-white font-mono">risk.md</code>, <code className="text-white font-mono">qa.md</code>, and <code className="text-white font-mono">deployment.md</code>.
+              </p>
+            </div>
+            <div className="mt-4 pt-4 border-t border-line text-xs font-mono text-muted">
+              26-Part Master Plan · Downstream Sync
+            </div>
+          </div>
+
+          <div className="agape-card p-6 flex flex-col justify-between group">
+            <div>
+              <div className="w-10 h-10 bg-box border border-line flex items-center justify-center text-accent mb-4 group-hover:border-accent transition-colors">
+                <CheckSquare className="w-5 h-5" />
+              </div>
+              <div className="font-display text-xs uppercase tracking-[0.2em] text-accent font-semibold mb-1">
+                Execution Ready
+              </div>
+              <h3 className="font-display text-lg font-semibold text-white tracking-[0.06em] uppercase mb-2">
+                Vibe Task Decomposition
+              </h3>
+              <p className="font-body text-xs text-muted leading-relaxed">
+                Breaks specifications into actionable AI-ready coding tasks with prompt chains, complexity sizing, scope boundaries, and interactive filtering by status, task type, and keyword search.
+              </p>
+            </div>
+            <div className="mt-4 pt-4 border-t border-line text-xs font-mono text-muted">
+              Prompt Chains · Status & Type Filters
+            </div>
+          </div>
+
+          <div className="agape-card p-6 flex flex-col justify-between group">
+            <div>
+              <div className="w-10 h-10 bg-box border border-line flex items-center justify-center text-accent mb-4 group-hover:border-accent transition-colors">
+                <Terminal className="w-5 h-5" />
+              </div>
+              <div className="font-display text-xs uppercase tracking-[0.2em] text-accent font-semibold mb-1">
+                Agent Rules
+              </div>
+              <h3 className="font-display text-lg font-semibold text-white tracking-[0.06em] uppercase mb-2">
+                IDE Rules & Manifest Generator
+              </h3>
+              <p className="font-body text-xs text-muted leading-relaxed">
+                One-click generation and copy/export of tailored rule files for Cursor (<code className="text-white font-mono">.cursorrules</code>), Claude Code (<code className="text-white font-mono">CLAUDE.md</code>), Windsurf (<code className="text-white font-mono">.windsurfrules</code>), Antigravity, and universal <code className="text-white font-mono">AGENTS.md</code>.
+              </p>
+            </div>
+            <div className="mt-4 pt-4 border-t border-line text-xs font-mono text-muted">
+              Cursor · Claude · Windsurf · Antigravity
+            </div>
+          </div>
+
+          <div className="agape-card p-6 flex flex-col justify-between group">
+            <div>
+              <div className="w-10 h-10 bg-box border border-line flex items-center justify-center text-accent mb-4 group-hover:border-accent transition-colors">
+                <FileArchive className="w-5 h-5" />
+              </div>
+              <div className="font-display text-xs uppercase tracking-[0.2em] text-accent font-semibold mb-1">
+                Multi-AI & Export
+              </div>
+              <h3 className="font-display text-lg font-semibold text-white tracking-[0.06em] uppercase mb-2">
+                Multi-Provider AI & ZIP Workspace
+              </h3>
+              <p className="font-body text-xs text-muted leading-relaxed">
+                Supports Gemini, OpenAI, Anthropic, Groq, OpenRouter, and custom endpoints. Inspect specs in an interactive Markdown/source preview with inline editing, and download the complete <code className="text-white font-mono">.specs</code> ZIP archive.
+              </p>
+            </div>
+            <div className="mt-4 pt-4 border-t border-line text-xs font-mono text-muted">
+              Inline Editor · One-Click .specs ZIP
+            </div>
           </div>
         </div>
       </section>
@@ -267,8 +411,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 Model Context Protocol (MCP) Live Sync
               </h2>
               <p className="font-body text-sm text-muted leading-relaxed">
-                Never copy-paste documentation again. External coding agents connect directly to your specifications via standard MCP JSON-RPC. 
-                Cursor or Claude Code can call <code className="text-white bg-box px-1.5 py-0.5 font-mono text-xs">get_spec_file</code>, query database schemas, or append ADR decision logs live as code is written.
+                Never copy-paste documentation again. External coding agents connect directly to your specifications via standard MCP JSON-RPC across <strong>Cloud SSE</strong>, <strong>Portable npx</strong>, or <strong>Local stdio</strong> transports.
+                Call <code className="text-white bg-box px-1.5 py-0.5 font-mono text-xs">get_spec_index</code>, <code className="text-white bg-box px-1.5 py-0.5 font-mono text-xs">get_spec_file</code>, <code className="text-white bg-box px-1.5 py-0.5 font-mono text-xs">get_strategic_plan</code>, or <code className="text-white bg-box px-1.5 py-0.5 font-mono text-xs">append_decision_log</code>—and verify calls in the built-in Live MCP Tool Tester.
               </p>
 
               <div className="pt-2 flex flex-wrap gap-2 text-xs">
@@ -276,7 +420,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <span className="badge--on">Windsurf</span>
                 <span className="badge--on">Claude Desktop</span>
                 <span className="badge--on">Antigravity</span>
-                <span className="badge--off">Node / Python CLI</span>
+                <span className="badge--off">Cloud SSE · npx · stdio</span>
               </div>
             </div>
 
@@ -297,6 +441,107 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 }`}
               </pre>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 4.5 SAAS OPERATIONS & ENTERPRISE ADMIN CONSOLE */}
+      <section id="admin-suite" className="shell scroll-mt-24 space-y-8">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-line">
+          <div>
+            <div className="eyebrow mb-2">Turnkey SaaS Control Plane</div>
+            <h2 className="font-display text-3xl sm:text-4xl font-semibold text-white tracking-[0.04em] uppercase">
+              Enterprise Admin Console
+            </h2>
+          </div>
+          <p className="font-body text-xs text-muted max-w-md">
+            Built-in 13-view administrative suite covering multi-AI routing, Cashfree billing, trial management, MCP telemetry, fraud prevention, and licensing.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="agape-card p-6 space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 bg-box border border-line flex items-center justify-center text-accent">
+                <BarChart3 className="w-4 h-4" />
+              </div>
+              <h3 className="font-display text-sm font-semibold uppercase tracking-[0.1em] text-white">
+                Executive Analytics & Quotas
+              </h3>
+            </div>
+            <p className="font-body text-xs text-muted leading-relaxed">
+              Track MRR, growth rate, specs generated, AI token consumption, model usage share, and tier distribution across 7d / 30d / 90d / all-time windows.
+            </p>
+          </div>
+
+          <div className="agape-card p-6 space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 bg-box border border-line flex items-center justify-center text-accent">
+                <Cpu className="w-4 h-4" />
+              </div>
+              <h3 className="font-display text-sm font-semibold uppercase tracking-[0.1em] text-white">
+                Multi-AI Provider Hub
+              </h3>
+            </div>
+            <p className="font-body text-xs text-muted leading-relaxed">
+              Configure, prioritize, and probe live connectivity across multiple AI providers and models with encrypted API key storage and favorite model pinning.
+            </p>
+          </div>
+
+          <div className="agape-card p-6 space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 bg-box border border-line flex items-center justify-center text-accent">
+                <CreditCard className="w-4 h-4" />
+              </div>
+              <h3 className="font-display text-sm font-semibold uppercase tracking-[0.1em] text-white">
+                Cashfree PG, Trials & Invoicing
+              </h3>
+            </div>
+            <p className="font-body text-xs text-muted leading-relaxed">
+              Build custom pricing &amp; cardless/card trial plans, manage Cashfree Payment Gateway credentials and webhooks, and issue or filter SaaS invoices.
+            </p>
+          </div>
+
+          <div className="agape-card p-6 space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 bg-box border border-line flex items-center justify-center text-accent">
+                <ShieldBan className="w-4 h-4" />
+              </div>
+              <h3 className="font-display text-sm font-semibold uppercase tracking-[0.1em] text-white">
+                Fraud Blacklist & Audit Logs
+              </h3>
+            </div>
+            <p className="font-body text-xs text-muted leading-relaxed">
+              Enforce domain/email/IP blacklist rules with cascade suspension, test rules in a fraud simulator, and export real-time security audit logs to JSON or CSV.
+            </p>
+          </div>
+
+          <div className="agape-card p-6 space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 bg-box border border-line flex items-center justify-center text-accent">
+                <Network className="w-4 h-4" />
+              </div>
+              <h3 className="font-display text-sm font-semibold uppercase tracking-[0.1em] text-white">
+                Customer, Staff RBAC & MCP Logs
+              </h3>
+            </div>
+            <p className="font-body text-xs text-muted leading-relaxed">
+              Manage customer accounts, invite staff with role-based permissions, and monitor live MCP agent keys and JSON-RPC session telemetry.
+            </p>
+          </div>
+
+          <div className="agape-card p-6 space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 bg-box border border-line flex items-center justify-center text-accent">
+                <Key className="w-4 h-4" />
+              </div>
+              <h3 className="font-display text-sm font-semibold uppercase tracking-[0.1em] text-white">
+                Business Settings & Licensing
+              </h3>
+            </div>
+            <p className="font-body text-xs text-muted leading-relaxed">
+              Configure legal entity, GSTIN/tax rates, maintenance mode, and global banners—plus domain-bound license activation and one-click update checks.
+            </p>
           </div>
         </div>
       </section>
@@ -471,9 +716,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <span>© {new Date().getFullYear()} SRS Genie AI Inc. All rights reserved.</span>
         </div>
 
-        <div className="flex items-center gap-6 font-display uppercase tracking-[0.14em] text-[11px]">
+        <div className="flex flex-wrap items-center gap-6 font-display uppercase tracking-[0.14em] text-[11px]">
+          <a href="#features" className="hover:text-white transition-colors">Features</a>
           <a href="#specs-architecture" className="hover:text-white transition-colors">Architecture</a>
           <a href="#mcp" className="hover:text-white transition-colors">MCP Protocol</a>
+          <a href="#admin-suite" className="hover:text-white transition-colors">Admin Console</a>
           <a href="#pricing" className="hover:text-white transition-colors">Pricing</a>
           <a
             href="https://github.com/GinHouPh/srs_genie_oss"

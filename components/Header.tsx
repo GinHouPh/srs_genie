@@ -134,22 +134,34 @@ export const Header: React.FC<HeaderProps> = ({
           /* Public Storefront Navigation for Visitors */
           <nav className="hidden md:flex items-center gap-6 font-display text-xs uppercase tracking-[0.16em] text-muted">
             <a
+              href="#features"
+              className="hover:text-white transition-colors"
+            >
+              Features
+            </a>
+            <a
               href="#specs-architecture"
               className="hover:text-white transition-colors"
             >
-              6-Tier Architecture
+              Architecture
             </a>
             <a
               href="#mcp"
               className="hover:text-white transition-colors"
             >
-              MCP Protocol
+              MCP Gateway
+            </a>
+            <a
+              href="#admin-suite"
+              className="hover:text-white transition-colors"
+            >
+              Admin Console
             </a>
             <a
               href="#pricing"
               className="hover:text-white transition-colors"
             >
-              Pricing Plans
+              Pricing
             </a>
             <a
               href="https://github.com/GinHouPh/srs_genie_oss"
