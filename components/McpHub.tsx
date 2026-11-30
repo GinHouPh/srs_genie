@@ -374,6 +374,7 @@ export const McpHub: React.FC<McpHubProps> = ({
                   className="w-full bg-ink border border-line px-3.5 py-2 text-xs text-white focus:border-accent outline-none font-mono"
                 >
                   <option value="get_spec_index">get_spec_index (Read _index.md)</option>
+                  <option value="list_spec_files">list_spec_files (List all .specs/*.md)</option>
                   <option value="get_spec_file">get_spec_file (Read specific tier spec)</option>
                   <option value="list_spec_tasks">list_spec_tasks (Read execution tasks)</option>
                   <option value="get_current_state">get_current_state (Read active sprint state)</option>

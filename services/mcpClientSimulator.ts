@@ -28,6 +28,11 @@ export function executeMcpToolCall(
         resultText = specs['_index.md'] || 'Project index not found in current spec suite.';
         break;
       }
+      case 'list_spec_files': {
+        const files = Object.keys(specs).filter(k => k.endsWith('.md')).sort();
+        resultText = files.length > 0 ? files.join('\n') : 'No .specs markdown files found in current session.';
+        break;
+      }
       case 'get_spec_file': {
         const filePath = args.filePath as string;
         if (!filePath) throw new Error('Missing parameter: filePath');
@@ -249,14 +254,16 @@ export function generateAgentMcpConfig(
   }
 
   // Fallback: local file stdio execution for local machine testing
+  const normalizedRoot = repoPath.replace(/\\/g, '/');
   const cursorConfig = {
     mcpServers: {
       'srs-genie-specs': {
         command: 'node',
-        args: [serverPath],
+        args: [serverPath, `--root=${normalizedRoot}`],
         env: {
           SRS_GENIE_API_KEY: key.key,
-          SRS_PROJECT_ID: key.projectId
+          SRS_PROJECT_ID: key.projectId,
+          SRS_PROJECT_ROOT: normalizedRoot
         }
       }
     }
@@ -266,9 +273,10 @@ export function generateAgentMcpConfig(
     mcpServers: {
       'srs-genie': {
         command: 'node',
-        args: [serverPath],
+        args: [serverPath, `--root=${normalizedRoot}`],
         env: {
-          SRS_GENIE_API_KEY: key.key
+          SRS_GENIE_API_KEY: key.key,
+          SRS_PROJECT_ROOT: normalizedRoot
         }
       }
     }
@@ -278,7 +286,11 @@ export function generateAgentMcpConfig(
     mcpServers: {
       'srs-genie': {
         command: 'node',
-        args: [serverPath]
+        args: [serverPath, `--root=${normalizedRoot}`],
+        env: {
+          SRS_GENIE_API_KEY: key.key,
+          SRS_PROJECT_ROOT: normalizedRoot
+        }
       }
     }
   };
@@ -287,7 +299,7 @@ export function generateAgentMcpConfig(
     cursorJson: JSON.stringify(cursorConfig, null, 2),
     claudeJson: JSON.stringify(claudeConfig, null, 2),
     windsurfJson: JSON.stringify(windsurfConfig, null, 2),
-    cliCommand: `node ${serverPath} --key ${key.key}`,
+    cliCommand: `node ${serverPath} --key=${key.key} --root=${normalizedRoot}`,
     endpointUrl: serverPath
   };
 }
