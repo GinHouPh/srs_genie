@@ -1165,7 +1165,7 @@ This repository contains a full **.specs/** directory and **strategic_plans/** d
   URL.revokeObjectURL(url);
 }
 
-import { SpecAgent } from './specAgent';
+import { SpecAgent, SpecAgentOptions } from './specAgent';
 
 /**
  * Master generator function called on form submission with live progress streaming,
@@ -1174,7 +1174,8 @@ import { SpecAgent } from './specAgent';
 export async function generateComprehensiveSpecPackage(
   input: ProjectInput,
   selectedModelId?: string,
-  onProgress?: (log: AgentLogEntry) => void
+  onProgress?: (log: AgentLogEntry) => void,
+  options?: SpecAgentOptions
 ): Promise<GeneratedContent> {
   // Lookup model definition or fallback to system default
   const availableModels = saasStore.getAvailableModels();
@@ -1184,6 +1185,6 @@ export async function generateComprehensiveSpecPackage(
     || saasStore.getDefaultModelDefinition()
     || availableModels[0];
 
-  const agent = new SpecAgent(input, modelDef, onProgress);
+  const agent = new SpecAgent(input, modelDef, onProgress, options);
   return agent.execute();
 }

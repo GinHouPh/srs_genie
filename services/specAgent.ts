@@ -4,7 +4,10 @@ import {
   VibeTask,
   AgentLogEntry,
   SRSFormData,
-  AIModelDefinition
+  AIModelDefinition,
+  GenerationCheckpoint,
+  GenerationPauseReason,
+  DomainSpecsOverrides
 } from '../types';
 import { GoogleGenAI } from '@google/genai';
 import { saasStore } from './saasStore';
@@ -298,31 +301,64 @@ export const SPEC_ARCHITECTURE_RULES: SpecArchitectureRule[] = [
  * 4. Update the 22 .specs files & dynamic tasks based on the 9 Specialized Planning Documents
  * 5. Finalize and package for Viewport Previews, ZIP exports, and MCP
  */
+export class SpecGenerationPausedError extends Error {
+  readonly pauseReason: GenerationPauseReason;
+  readonly failedStep?: string;
+
+  constructor(pauseReason: GenerationPauseReason, message: string, failedStep?: string) {
+    super(message);
+    this.name = 'SpecGenerationPausedError';
+    this.pauseReason = pauseReason;
+    this.failedStep = failedStep;
+  }
+}
+
+export interface SpecAgentOptions {
+  resumeCheckpoint?: GenerationCheckpoint;
+  onCheckpoint?: (patch: Partial<GenerationCheckpoint>) => void;
+  abortSignal?: AbortSignal;
+  forceDeterministicRemaining?: boolean;
+}
+
 export class SpecAgent {
   private input: ProjectInput;
   private modelDef: AIModelDefinition;
   private onProgress?: (log: AgentLogEntry) => void;
+  private options?: SpecAgentOptions;
   private strategicPlans: Record<string, string> = {};
   private majorProjectPlan: string = '';
   private dynamicTasks: VibeTask[] = [];
   private compiledSpecs: Record<string, string> = {};
-  private domainSpecsOverrides: {
-    dataModel?: string;
-    databaseSchema?: string;
-    apiContracts?: string;
-    uiContracts?: string;
-  } = {};
+  private domainSpecsOverrides: DomainSpecsOverrides = {};
   private totalInputTokens: number = 0;
   private totalOutputTokens: number = 0;
 
   constructor(
     input: ProjectInput,
     modelDef: AIModelDefinition,
-    onProgress?: (log: AgentLogEntry) => void
+    onProgress?: (log: AgentLogEntry) => void,
+    options?: SpecAgentOptions
   ) {
     this.input = input;
     this.modelDef = modelDef;
     this.onProgress = onProgress;
+    this.options = options;
+
+    const cp = options?.resumeCheckpoint;
+    if (cp) {
+      const savedPlans = cp.completedStrategicPlans || cp.partialStrategicPlans;
+      if (savedPlans && typeof savedPlans === 'object') {
+        this.strategicPlans = { ...savedPlans };
+      }
+      if (Array.isArray(cp.dynamicTasks) && cp.dynamicTasks.length > 0) {
+        this.dynamicTasks = [...cp.dynamicTasks];
+      }
+      if (cp.domainSpecsOverrides && typeof cp.domainSpecsOverrides === 'object') {
+        this.domainSpecsOverrides = { ...cp.domainSpecsOverrides };
+      }
+      this.totalInputTokens = cp.inputTokens || 0;
+      this.totalOutputTokens = cp.outputTokens || 0;
+    }
   }
 
   private emit(log: Omit<AgentLogEntry, 'id' | 'timestamp'>) {
@@ -330,15 +366,79 @@ export class SpecAgent {
       this.onProgress({
         id: crypto.randomUUID(),
         timestamp: new Date().toLocaleTimeString(),
-        ...log
+        ...log,
+        meta: {
+          ...log.meta,
+          inputTokens: this.totalInputTokens,
+          outputTokens: this.totalOutputTokens,
+          totalTokens: this.totalInputTokens + this.totalOutputTokens
+        }
       });
     }
+  }
+
+  private emitCheckpoint(patch: Partial<GenerationCheckpoint>) {
+    this.options?.onCheckpoint?.({
+      ...patch,
+      inputTokens: this.totalInputTokens,
+      outputTokens: this.totalOutputTokens,
+      lastUpdatedAt: new Date().toISOString()
+    });
+  }
+
+  private checkAborted() {
+    if (this.options?.abortSignal?.aborted) {
+      throw new SpecGenerationPausedError('user_paused', 'Generation paused by user.');
+    }
+  }
+
+  private classifyPauseError(err: any): GenerationPauseReason | null {
+    if (err instanceof SpecGenerationPausedError) return err.pauseReason;
+    const msg = String(err?.message || err || '').toLowerCase();
+    if (
+      msg.includes('402') ||
+      msg.includes('insufficient') ||
+      msg.includes('quota') ||
+      msg.includes('billing') ||
+      msg.includes('credit') ||
+      msg.includes('balance') ||
+      msg.includes('exceeded')
+    ) {
+      return 'quota_exceeded';
+    }
+    if (
+      msg.includes('401') ||
+      msg.includes('403') ||
+      msg.includes('unauthorized') ||
+      msg.includes('forbidden') ||
+      msg.includes('invalid api key') ||
+      msg.includes('api key not valid')
+    ) {
+      return 'auth_error';
+    }
+    if (msg.includes('429') || msg.includes('rate limit') || msg.includes('too many requests')) {
+      return 'rate_limited';
+    }
+    if (
+      msg.includes('timeout') ||
+      msg.includes('aborted') ||
+      msg.includes('failed to fetch') ||
+      msg.includes('econnreset') ||
+      msg.includes('network')
+    ) {
+      return 'network_error';
+    }
+    return null;
   }
 
   /**
    * Helper to execute prompt against active AI Provider with intelligent auto-failover
    */
   private async executeModelPrompt(prompt: string): Promise<string> {
+    this.checkAborted();
+    if (this.options?.forceDeterministicRemaining) {
+      return '';
+    }
     const aiProviders = saasStore.getAiProviders();
 
     // Priority candidates
@@ -531,6 +631,7 @@ export class SpecAgent {
             }
           }
         } catch (err: any) {
+          this.checkAborted();
           lastError = err;
           console.warn(`[SpecAgent] Candidate ${targetProvider.name} attempt ${attempt}/${maxAttempts} failed:`, err?.message || err);
           if (attempt < maxAttempts && isTransientError(err)) {
@@ -543,8 +644,18 @@ export class SpecAgent {
       }
     }
 
+    this.checkAborted();
     if (lastError) {
       console.error('[SpecAgent] All AI candidates failed. Last error:', lastError);
+      const pauseReason = this.classifyPauseError(lastError);
+      if (pauseReason && !this.options?.forceDeterministicRemaining) {
+        this.emit({
+          type: 'thought',
+          title: 'Generation Paused — Provider / Quota Interruption',
+          content: `Live inference paused (${pauseReason}): ${lastError?.message || lastError}. Completed progress has been saved to your checkpoint so you can switch models or resume.`
+        });
+        throw new SpecGenerationPausedError(pauseReason, lastError?.message || String(lastError));
+      }
       this.emit({
         type: 'thought',
         title: 'AI Synthesis Diagnostics',
@@ -578,12 +689,36 @@ export class SpecAgent {
     const formattedInput = formatFormDataForPrompt(fd);
     const dateStr = new Date().toISOString().split('T')[0];
 
-    // Generate the 9 Specialized Planning Documents in concurrent batches of 2 (safer against RPM limits)
-    const BATCH_SIZE = 2;
-    for (let i = 0; i < STRATEGIC_PLAN_DEFINITIONS.length; i += BATCH_SIZE) {
-      const batch = STRATEGIC_PLAN_DEFINITIONS.slice(i, i + BATCH_SIZE);
+    // Emit restored plans from checkpoint first so UI reflects preserved progress
+    const restoredCount = Object.keys(this.strategicPlans).length;
+    if (restoredCount > 0) {
+      this.emit({
+        type: 'thought',
+        title: `Restored ${restoredCount} / ${STRATEGIC_PLAN_DEFINITIONS.length} Strategic Plans from Checkpoint`,
+        content: `Resuming synthesis from saved checkpoint. Skipping already-completed documents: ${Object.keys(this.strategicPlans).join(', ')}.`
+      });
+      for (const planDef of STRATEGIC_PLAN_DEFINITIONS) {
+        const existing = this.strategicPlans[planDef.filename];
+        if (existing) {
+          this.emit({
+            type: 'draft_chunk',
+            title: `Restored ${planDef.filename}`,
+            content: existing,
+            meta: { file: planDef.filename, tokens: Math.round(existing.length / 4) }
+          });
+        }
+      }
+    }
 
-      await Promise.all(
+    const pendingPlans = STRATEGIC_PLAN_DEFINITIONS.filter(p => !this.strategicPlans[p.filename]);
+
+    // Generate remaining Specialized Planning Documents in concurrent batches of 2 (safer against RPM limits)
+    const BATCH_SIZE = 2;
+    for (let i = 0; i < pendingPlans.length; i += BATCH_SIZE) {
+      this.checkAborted();
+      const batch = pendingPlans.slice(i, i + BATCH_SIZE);
+
+      const batchResults = await Promise.allSettled(
         batch.map(async (planDef) => {
           this.emit({
             type: 'action',
@@ -592,19 +727,19 @@ export class SpecAgent {
           });
 
           let content = '';
-          try {
-            const prompt = buildStrategicPlanPrompt(planDef.id, projectName, formattedInput);
-            content = await this.executeModelPrompt(prompt);
-          } catch (e: any) {
-            console.warn(`Error generating ${planDef.filename} via AI model:`, e);
-          }
+          const prompt = buildStrategicPlanPrompt(planDef.id, projectName, formattedInput);
+          content = await this.executeModelPrompt(prompt);
 
-          // If AI output was unavailable, generate rich deterministic technical content
+          // If deterministic fallback was explicitly requested or AI returned empty without fatal error
           if (!content || content.length < 150) {
             content = this.generateDeterministicStrategicPlan(planDef.id, projectName, fd, dateStr);
           }
 
           this.strategicPlans[planDef.filename] = content;
+          this.emitCheckpoint({
+            currentPhaseId: 'strategic_planning',
+            completedStrategicPlans: { ...this.strategicPlans }
+          });
 
           this.emit({
             type: 'draft_chunk',
@@ -612,9 +747,38 @@ export class SpecAgent {
             content: content,
             meta: { file: planDef.filename, tokens: Math.round(content.length / 4) }
           });
+          return planDef.filename;
         })
       );
+
+      const rejected = batchResults.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+      if (rejected) {
+        const failedFiles = batch
+          .filter(p => !this.strategicPlans[p.filename])
+          .map(p => p.filename);
+        const err = rejected.reason;
+        const pauseReason = this.classifyPauseError(err) || 'network_error';
+        this.emitCheckpoint({
+          currentPhaseId: 'strategic_planning',
+          completedStrategicPlans: { ...this.strategicPlans },
+          failedPlans: failedFiles,
+          pauseReason,
+          errorMessage: err?.message || String(err),
+          wasInterrupted: true
+        });
+        if (err instanceof SpecGenerationPausedError) {
+          throw err;
+        }
+        throw new SpecGenerationPausedError(pauseReason, err?.message || String(err), failedFiles[0]);
+      }
     }
+
+    this.emitCheckpoint({
+      currentPhaseId: 'reading_specs',
+      completedPhases: ['intake', 'strategic_planning'],
+      completedStrategicPlans: { ...this.strategicPlans },
+      failedPlans: []
+    });
 
     // Build the master combined project plan reference
     this.majorProjectPlan = `# Master Strategic Architecture Suite: ${projectName}
@@ -706,19 +870,34 @@ ${Object.entries(this.strategicPlans).map(([filename, doc]) => `## Document: ${f
    * Step 4: Derives dynamic tasks and compiles the 33 .specs files from the 9 Strategic Planning Documents
    */
   async updateSpecsFromPlan(): Promise<{ specs: Record<string, string>; tasks: VibeTask[] }> {
+    this.checkAborted();
     this.emit({
       type: 'thought',
       title: 'Synthesizing Deep WBS Task Backlog with Autonomous Prompts',
       content: `Extracting granular atomic tasks across 16 engineering milestones from Parent Project Plan, PRD, and Technical Specification with full multi-agent scope boundaries and verification targets.`
     });
 
-    // Derive comprehensive 60–100+ atomic tasks directly matching the plan requirements
-    this.dynamicTasks = await decomposeProjectTasksAgentic(
-      this.input,
-      this.strategicPlans,
-      (prompt) => this.executeModelPrompt(prompt),
-      (log) => this.emit(log)
-    );
+    if (this.dynamicTasks.length > 0) {
+      this.emit({
+        type: 'task_extracted',
+        title: `Restored ${this.dynamicTasks.length} Dynamic Tasks from Checkpoint`,
+        content: `Loaded ${this.dynamicTasks.length} previously decomposed atomic tasks from checkpoint.`,
+        meta: { taskCount: this.dynamicTasks.length }
+      });
+    } else {
+      // Derive comprehensive 60–100+ atomic tasks directly matching the plan requirements
+      this.dynamicTasks = await decomposeProjectTasksAgentic(
+        this.input,
+        this.strategicPlans,
+        (prompt) => this.executeModelPrompt(prompt),
+        (log) => this.emit(log)
+      );
+      this.emitCheckpoint({
+        currentPhaseId: 'updating_specs',
+        dynamicTasks: this.dynamicTasks,
+        tasksExtractedCount: this.dynamicTasks.length
+      });
+    }
 
     // Clone the master .specs template repository to create an isolated project copy
     const projectTemplateCopy = cloneSpecsTemplateForProject(this.input.name || 'Application');
@@ -729,13 +908,25 @@ ${Object.entries(this.strategicPlans).map(([filename, doc]) => `## Document: ${f
       content: `Copied pristine System 2 .specs template suite (${Object.keys(projectTemplateCopy).length} files) to initialize isolated project workspace for "${this.input.name}". Master template remains untouched.`
     });
 
-    this.emit({
-      type: 'action',
-      title: 'Synthesizing Domain-Specific .specs Data Model & API/UI Contracts',
-      content: `Deriving bespoke relational entities, SQL DDL, REST endpoints, and UI routes for "${this.input.name}" from PRD & Architecture.`
-    });
+    if (Object.values(this.domainSpecsOverrides).some(Boolean)) {
+      this.emit({
+        type: 'thought',
+        title: 'Restored Domain .specs Contracts from Checkpoint',
+        content: `Loaded previously synthesized data model, SQL DDL, API contracts, and UI contracts from checkpoint.`
+      });
+    } else {
+      this.emit({
+        type: 'action',
+        title: 'Synthesizing Domain-Specific .specs Data Model & API/UI Contracts',
+        content: `Deriving bespoke relational entities, SQL DDL, REST endpoints, and UI routes for "${this.input.name}" from PRD & Architecture.`
+      });
 
-    await this.synthesizeDomainSpecsContracts();
+      await this.synthesizeDomainSpecsContracts();
+      this.emitCheckpoint({
+        currentPhaseId: 'updating_specs',
+        domainSpecsOverrides: { ...this.domainSpecsOverrides }
+      });
+    }
 
     this.emit({
       type: 'action',
@@ -823,6 +1014,7 @@ Include the application route/screen table (route, component/screen, role, layou
         uiContracts: extractTag('UI_CONTRACTS')
       };
     } catch (err: any) {
+      if (err instanceof SpecGenerationPausedError) throw err;
       console.warn('[SpecAgent] Domain .specs contract synthesis skipped:', err?.message || err);
     }
   }
@@ -832,8 +1024,7 @@ Include the application route/screen table (route, component/screen, role, layou
    */
   finalizeAndPackage(): GeneratedContent {
     const measuredTokens = this.totalInputTokens + this.totalOutputTokens;
-    const tokenCost = measuredTokens > 0 ? measuredTokens : 28500;
-    saasStore.recordSpecGeneration(tokenCost);
+    saasStore.recordSpecGeneration(measuredTokens);
 
     // Annotate _index.md with AI synthesis metadata
     if (this.compiledSpecs['_index.md']) {
