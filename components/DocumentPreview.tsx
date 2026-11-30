@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { MarkdownViewer } from './MarkdownViewer';
 import { GeneratedContent, VibeTask, PreviewSessionState, PreviewTabId, IdeRuleTarget } from '../types';
 import {
@@ -37,6 +37,8 @@ import { STRATEGIC_PLAN_DEFINITIONS } from '../services/specAgentPrompts';
 import { McpHub } from './McpHub';
 import { projectStore } from '../services/projectStore';
 import { compileConsolidatedIeee830SRS } from '../services/srsDocumentCompiler';
+import { validateSpecSuite } from '../services/specValidator';
+import { saasStore } from '../services/saasStore';
 
 interface DocumentPreviewProps {
   content: GeneratedContent;
@@ -70,12 +72,18 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({
   const [taskStatusFilter, setTaskStatusFilter] = useState<string>('all');
   const [taskTypeFilter, setTaskTypeFilter] = useState<string>('all');
   const [taskSearchQuery, setTaskSearchQuery] = useState<string>('');
+  const [showValidationModal, setShowValidationModal] = useState<boolean>(false);
 
   const specs = content.specsHierarchy || {};
   const activeFileContent = specs[selectedFilePath] || content.srsMarkdown || '# Specification\n\nNo content loaded.';
   const projectName = content.projectMeta?.projectName || 'Project';
   const ideRules = generateIdeRules(projectName);
   const formalIeeeSrs = compileConsolidatedIeee830SRS(content);
+  const validationResult = useMemo(
+    () => validateSpecSuite(content.specsHierarchy, content.strategicPlans, content.implementationTasks),
+    [content.specsHierarchy, content.strategicPlans, content.implementationTasks]
+  );
+  const latestMcpLog = saasStore.getSessionLogs()[0];
 
   useEffect(() => {
     const pendingDraft = unsavedEdits[selectedFilePath];
@@ -396,6 +404,42 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({
               </button>
             </>
           )}
+
+          {/* Spec Health & Mermaid Validation Badge */}
+          <button
+            onClick={() => setShowValidationModal(true)}
+            className={`btn btn-sm btn--ghost flex items-center gap-1.5 ${
+              validationResult.errors.length > 0
+                ? 'border-red-500/50 text-red-300'
+                : validationResult.warnings.length > 0
+                ? 'border-amber-500/50 text-amber-300'
+                : 'border-emerald-500/40 text-emerald-300'
+            }`}
+            title="Inspect pre-export consistency & Mermaid validation"
+          >
+            {validationResult.errors.length > 0 ? (
+              <ShieldAlert className="w-3.5 h-3.5 text-red-400" />
+            ) : (
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+            )}
+            <span>
+              {validationResult.errors.length > 0
+                ? `${validationResult.errors.length} Error(s)`
+                : validationResult.warnings.length > 0
+                ? `${validationResult.warnings.length} Warning(s)`
+                : `Validated (${validationResult.mermaidBlocksChecked} diagrams)`}
+            </span>
+          </button>
+
+          {/* MCP Sync Status Pill */}
+          <button
+            onClick={() => setActiveTab('mcp_connect')}
+            className="btn btn-sm btn--ghost flex items-center gap-1.5 text-xs"
+            title={latestMcpLog ? `Last MCP activity: ${latestMcpLog.resourceOrTool} at ${latestMcpLog.timestamp}` : 'No recent MCP agent calls'}
+          >
+            <span className={`w-2 h-2 rounded-full ${latestMcpLog ? 'bg-emerald-400' : 'bg-muted/50'}`} />
+            <span>{latestMcpLog ? `MCP ${latestMcpLog.timestamp}` : 'MCP Idle'}</span>
+          </button>
 
           {/* Download Complete .specs ZIP */}
           <button
@@ -1048,6 +1092,82 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({
           </div>
         )}
       </div>
+
+      {/* Pre-Export Validation Modal */}
+      {showValidationModal && (
+        <div className="fixed inset-0 z-50 bg-ink/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="agape-card p-6 w-full max-w-xl shadow-2xl max-h-[80vh] flex flex-col">
+            <div className="flex items-center justify-between border-b border-line pb-3 mb-4">
+              <div className="flex items-center gap-2">
+                {validationResult.errors.length > 0 ? (
+                  <ShieldAlert className="w-5 h-5 text-red-400" />
+                ) : (
+                  <ShieldCheck className="w-5 h-5 text-emerald-400" />
+                )}
+                <h3 className="font-display text-base font-semibold text-white uppercase tracking-[0.08em]">
+                  Pre-Export Spec &amp; Mermaid Validation
+                </h3>
+              </div>
+              <span className="font-mono text-xs text-muted">
+                {validationResult.checkedFiles} files · {validationResult.mermaidBlocksChecked} diagrams
+              </span>
+            </div>
+
+            <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+              {validationResult.errors.length === 0 && validationResult.warnings.length === 0 ? (
+                <div className="p-4 border border-emerald-500/30 bg-emerald-950/20 text-emerald-300 text-xs font-mono">
+                  All canonical .specs files, internal links, task dependencies, and Mermaid diagrams passed validation.
+                </div>
+              ) : (
+                [...validationResult.errors, ...validationResult.warnings].map((issue, idx) => (
+                  <div
+                    key={idx}
+                    className={`p-3 border text-xs flex items-start justify-between gap-3 ${
+                      issue.severity === 'error'
+                        ? 'border-red-500/40 bg-red-950/20 text-red-200'
+                        : 'border-amber-500/40 bg-amber-950/20 text-amber-200'
+                    }`}
+                  >
+                    <div>
+                      <div className="font-mono font-semibold uppercase text-[10px]">
+                        [{issue.severity}] {issue.file}
+                      </div>
+                      <div className="font-body mt-1">{issue.message}</div>
+                    </div>
+                    {specs[issue.file] && (
+                      <button
+                        onClick={() => {
+                          setActiveTab('specs_suite');
+                          setSelectedFilePath(issue.file);
+                          setShowValidationModal(false);
+                        }}
+                        className="btn btn-sm btn--ghost shrink-0"
+                      >
+                        Open
+                      </button>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="flex justify-end gap-3 pt-4 mt-4 border-t border-line">
+              <button onClick={() => setShowValidationModal(false)} className="btn btn-sm btn--ghost">
+                Close
+              </button>
+              <button
+                onClick={() => {
+                  setShowValidationModal(false);
+                  handleDownloadZip();
+                }}
+                className="btn btn-sm btn--accent"
+              >
+                Download .specs ZIP
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Delete Confirmation Modal */}
       {showDeleteModal && (

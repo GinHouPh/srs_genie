@@ -56,6 +56,7 @@ if ($method === 'GET') {
             'formData' => json_decode($r['form_data'] ?: '{}', true),
             'content' => json_decode($r['content'] ?: 'null', true),
             'vibeTasks' => json_decode($r['vibe_tasks'] ?: '[]', true),
+            'checkpoint' => json_decode($r['checkpoint_json'] ?? 'null', true),
             'createdAt' => $r['created_at'],
             'updatedAt' => $r['updated_at']
         ];
@@ -77,6 +78,7 @@ if ($method === 'POST') {
     $formData = json_encode($body['formData'] ?? []);
     $content = json_encode($body['content'] ?? null);
     $vibeTasks = json_encode($body['vibeTasks'] ?? []);
+    $checkpointJson = isset($body['checkpoint']) ? json_encode($body['checkpoint']) : null;
 
     $check = $pdo->prepare("SELECT id FROM projects WHERE id = ?");
     $check->execute([$id]);
@@ -84,16 +86,16 @@ if ($method === 'POST') {
     if ($check->fetch()) {
         $update = $pdo->prepare("
             UPDATE projects 
-            SET title = ?, description = ?, status = ?, tier_completion = ?, form_data = ?, content = ?, vibe_tasks = ?, updated_at = NOW()
+            SET title = ?, description = ?, status = ?, tier_completion = ?, form_data = ?, content = ?, vibe_tasks = ?, checkpoint_json = ?, updated_at = NOW()
             WHERE id = ?
         ");
-        $update->execute([$title, $description, $status, $tierCompletion, $formData, $content, $vibeTasks, $id]);
+        $update->execute([$title, $description, $status, $tierCompletion, $formData, $content, $vibeTasks, $checkpointJson, $id]);
     } else {
         $insert = $pdo->prepare("
-            INSERT INTO projects (id, user_id, tenant_id, title, description, status, tier_completion, form_data, content, vibe_tasks, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+            INSERT INTO projects (id, user_id, tenant_id, title, description, status, tier_completion, form_data, content, vibe_tasks, checkpoint_json, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
         ");
-        $insert->execute([$id, $userId, $tenantId, $title, $description, $status, $tierCompletion, $formData, $content, $vibeTasks]);
+        $insert->execute([$id, $userId, $tenantId, $title, $description, $status, $tierCompletion, $formData, $content, $vibeTasks, $checkpointJson]);
     }
 
     sendJson(200, ['success' => true, 'id' => $id]);

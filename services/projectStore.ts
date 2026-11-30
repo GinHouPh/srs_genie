@@ -1,4 +1,4 @@
-import { ProjectInput, GeneratedContent, User } from '../types';
+import { ProjectInput, GeneratedContent, User, GenerationCheckpoint } from '../types';
 import { synthesizeSpecsSuite } from './specGeneratorService';
 import { auditLogger } from './auditLogger';
 import { apiService } from './apiService';
@@ -14,6 +14,7 @@ export interface SavedProjectRecord extends ProjectInput {
   strategicPlans?: Record<string, string>;
   content?: string;
   vibeTasks?: any[];
+  generationCheckpoint?: GenerationCheckpoint;
   createdAt: string;
   updatedAt: string;
 }
@@ -76,7 +77,8 @@ class ProjectStore {
             content: sp.content,
             specsHierarchy: restoredSpecs || existing?.specsHierarchy,
             strategicPlans: restoredPlans || existing?.strategicPlans,
-            vibeTasks: sp.vibeTasks || existing?.vibeTasks
+            vibeTasks: sp.vibeTasks || existing?.vibeTasks,
+            generationCheckpoint: sp.checkpoint || existing?.generationCheckpoint
           };
           mappedServerProjects.push(existing ? { ...existing, ...mapped } : mapped);
         }
@@ -166,7 +168,8 @@ class ProjectStore {
           tierCompletion: 100,
           formData: projectToSync.formData,
           content: contentPayload,
-          vibeTasks: projectToSync.vibeTasks
+          vibeTasks: projectToSync.vibeTasks,
+          checkpoint: projectToSync.generationCheckpoint ?? null
         }).catch(() => {});
       }
     } catch (e) {}
@@ -254,6 +257,41 @@ class ProjectStore {
     });
 
     return newProj;
+  }
+
+  saveGenerationCheckpoint(
+    project: ProjectInput,
+    checkpoint: GenerationCheckpoint,
+    user?: User | null
+  ): SavedProjectRecord {
+    const existingIdx = this.projects.findIndex(p => p.id === project.id);
+    const now = new Date().toISOString();
+    const tenantId =
+      user?.tenantId ||
+      project.tenantId ||
+      (user?.role === 'admin' ? 'tenant_master_001' : user ? `tenant_${user.id}` : 'tenant_master_001');
+    const userId = user?.id || project.userId;
+
+    const record: SavedProjectRecord = {
+      ...(existingIdx >= 0 ? this.projects[existingIdx] : {}),
+      ...project,
+      userId,
+      tenantId,
+      status: 'draft',
+      lastModified: new Date(),
+      updatedAt: now,
+      createdAt: existingIdx >= 0 ? this.projects[existingIdx].createdAt : now,
+      generationCheckpoint: checkpoint
+    };
+
+    if (existingIdx >= 0) {
+      this.projects[existingIdx] = record;
+    } else {
+      this.projects = [record, ...this.projects];
+    }
+
+    this.saveToStorage(record);
+    return record;
   }
 
   saveFullProject(
