@@ -427,10 +427,32 @@ export interface PreviewSessionState {
   unsavedEdits?: Record<string, string>;
 }
 
+export type GenerationPauseReason =
+  | 'quota_exceeded'
+  | 'rate_limited'
+  | 'auth_error'
+  | 'network_error'
+  | 'user_paused';
+
+export interface DomainSpecsOverrides {
+  dataModel?: string;
+  databaseSchema?: string;
+  apiContracts?: string;
+  uiContracts?: string;
+}
+
 export interface GenerationCheckpoint {
   currentPhaseId: GenerationPhaseId;
   completedPhases: GenerationPhaseId[];
   partialStrategicPlans?: Record<string, string>;
+  completedStrategicPlans?: Record<string, string>;
+  failedPlans?: string[];
+  dynamicTasks?: VibeTask[];
+  domainSpecsOverrides?: DomainSpecsOverrides;
+  pauseReason?: GenerationPauseReason;
+  errorMessage?: string;
+  inputTokens?: number;
+  outputTokens?: number;
   filesGeneratedCount: number;
   tasksExtractedCount: number;
   wasInterrupted: boolean;
@@ -468,6 +490,9 @@ export interface AgentLogEntry {
     tier?: string;
     taskCount?: number;
     tokens?: number;
+    inputTokens?: number;
+    outputTokens?: number;
+    totalTokens?: number;
     progressPct?: number;
   };
 }
@@ -490,7 +515,12 @@ export interface GenerationProgressState {
   filesGeneratedCount: number;
   tasksExtractedCount: number;
   tokensStreamed: number;
+  inputTokens?: number;
+  outputTokens?: number;
   isComplete: boolean;
+  isPaused?: boolean;
+  pauseReason?: GenerationPauseReason;
+  failedPlanFiles?: string[];
   error?: string;
 }
 

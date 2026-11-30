@@ -1148,10 +1148,37 @@ class SaasStateStore {
     this.saveToStorage();
   }
 
-  recordSpecGeneration(tokens: number = 32000) {
+  recordSpecGeneration(tokens: number = 0) {
     this.specsGeneratedTotal += 1;
-    this.geminiTokensConsumed += tokens;
+    this.geminiTokensConsumed += Math.max(0, Math.round(tokens));
     this.saveToStorage();
+  }
+
+  checkSpecQuota(
+    user: User | null | undefined,
+    usedCount: number
+  ): { allowed: boolean; used: number; limit: number; planName: string; reason?: string } {
+    if (!user) {
+      return { allowed: false, used: 0, limit: 0, planName: 'Guest', reason: 'Please sign in to generate specifications.' };
+    }
+    if (user.role === 'admin' || user.role === 'staff') {
+      return { allowed: true, used: usedCount, limit: 999999, planName: 'Admin / Staff' };
+    }
+    const plans = this.getPlans();
+    const activePlan = plans.find(p => p.id === user.plan) || plans[0];
+    const limit = Number(activePlan?.quotaSpecsPerMonth ?? 3);
+    const planName = activePlan?.name || String(user.plan || 'Free');
+
+    if (usedCount >= limit) {
+      return {
+        allowed: false,
+        used: usedCount,
+        limit,
+        planName,
+        reason: `Monthly specification quota reached (${usedCount}/${limit} on ${planName} plan). Upgrade your plan in Billing to continue.`
+      };
+    }
+    return { allowed: true, used: usedCount, limit, planName };
   }
 
   // --- CASHFREE GATEWAY CONFIG & TRANSACTIONS ---

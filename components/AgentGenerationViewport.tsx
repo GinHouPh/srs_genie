@@ -28,24 +28,31 @@ import {
 } from 'lucide-react';
 import { SPEC_TIERS as CANONICAL_SPEC_TIERS } from '../services/specGeneratorService';
 import { STRATEGIC_PLAN_DEFINITIONS } from '../services/specAgentPrompts';
+import { saasStore } from '../services/saasStore';
 
 interface AgentGenerationViewportProps {
   projectName: string;
+  selectedModelId?: string;
   selectedModelName?: string;
   progressState: GenerationProgressState;
   onExploreSpecs: () => void;
   onDownloadZip: () => void;
   onOpenMcpHub: () => void;
+  onPause?: () => void;
+  onResume?: (overrideModelId?: string, forceDeterministic?: boolean) => void;
   onCancel?: () => void;
 }
 
 export const AgentGenerationViewport: React.FC<AgentGenerationViewportProps> = ({
   projectName,
+  selectedModelId,
   selectedModelName = 'Gemini 2.5 Flash',
   progressState,
   onExploreSpecs,
   onDownloadZip,
   onOpenMcpHub,
+  onPause,
+  onResume,
   onCancel
 }) => {
   const [activeTab, setActiveTab] = useState<'stream' | 'plans' | 'draft' | 'tasks'>('stream');
@@ -53,16 +60,23 @@ export const AgentGenerationViewport: React.FC<AgentGenerationViewportProps> = (
   const [autoScroll, setAutoScroll] = useState<boolean>(true);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [previewFile, setPreviewFile] = useState<string | null>(null);
+  const [resumeModelId, setResumeModelId] = useState<string>(selectedModelId || '');
   const logContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (selectedModelId) setResumeModelId(selectedModelId);
+  }, [selectedModelId]);
+
+  const availableModels = saasStore.getAvailableModels().filter(m => m.isProviderActive);
 
   // Timer
   useEffect(() => {
-    if (progressState.isComplete) return;
+    if (progressState.isComplete || progressState.isPaused) return;
     const interval = setInterval(() => {
       setElapsedSeconds(prev => prev + 1);
     }, 1000);
     return () => clearInterval(interval);
-  }, [progressState.isComplete]);
+  }, [progressState.isComplete, progressState.isPaused]);
 
   // Auto-scroll log feed
   useEffect(() => {
@@ -92,8 +106,20 @@ export const AgentGenerationViewport: React.FC<AgentGenerationViewportProps> = (
       <div className="bg-box border border-line p-4 mb-3 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="relative">
-            <div className={`w-3.5 h-3.5 rounded-full ${progressState.isComplete ? 'bg-emerald-500' : 'bg-accent animate-ping'}`} />
-            <div className={`absolute inset-0 w-3.5 h-3.5 rounded-full ${progressState.isComplete ? 'bg-emerald-500' : 'bg-accent'}`} />
+            <div className={`w-3.5 h-3.5 rounded-full ${
+              progressState.isComplete
+                ? 'bg-emerald-500'
+                : progressState.isPaused
+                ? 'bg-amber-500'
+                : 'bg-accent animate-ping'
+            }`} />
+            <div className={`absolute inset-0 w-3.5 h-3.5 rounded-full ${
+              progressState.isComplete
+                ? 'bg-emerald-500'
+                : progressState.isPaused
+                ? 'bg-amber-500'
+                : 'bg-accent'
+            }`} />
           </div>
           <div>
             <div className="flex items-center gap-2">
@@ -106,15 +132,25 @@ export const AgentGenerationViewport: React.FC<AgentGenerationViewportProps> = (
             </div>
             <div className="font-mono text-xs text-muted flex items-center gap-2 mt-0.5">
               <span>Status:</span>
-              <span className={progressState.isComplete ? 'text-emerald-400 font-semibold' : 'text-accent'}>
-                {progressState.isComplete ? 'Synthesis Complete' : 'Autonomous Spec Generation in Progress'}
+              <span className={
+                progressState.isComplete
+                  ? 'text-emerald-400 font-semibold'
+                  : progressState.isPaused
+                  ? 'text-amber-400 font-semibold'
+                  : 'text-accent'
+              }>
+                {progressState.isComplete
+                  ? 'Synthesis Complete'
+                  : progressState.isPaused
+                  ? `Paused (${progressState.pauseReason?.replace('_', ' ') || 'checkpoint saved'})`
+                  : 'Autonomous Spec Generation in Progress'}
               </span>
             </div>
           </div>
         </div>
 
         {/* Live Counters */}
-        <div className="flex items-center gap-4 text-xs font-mono">
+        <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
           <div className="flex items-center gap-1.5 bg-ink/60 border border-line px-3 py-1.5">
             <Clock className="w-3.5 h-3.5 text-muted" />
             <span className="text-muted">Elapsed:</span>
@@ -135,11 +171,82 @@ export const AgentGenerationViewport: React.FC<AgentGenerationViewportProps> = (
 
           <div className="flex items-center gap-1.5 bg-ink/60 border border-line px-3 py-1.5">
             <Cpu className="w-3.5 h-3.5 text-purple-400" />
-            <span className="text-muted">Est. Tokens:</span>
+            <span className="text-muted">Tokens:</span>
             <span className="text-purple-400 font-semibold">{progressState.tokensStreamed.toLocaleString()}</span>
           </div>
+
+          {!progressState.isComplete && !progressState.isPaused && onPause && (
+            <button
+              onClick={onPause}
+              className="flex items-center gap-1.5 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/40 text-amber-300 px-3 py-1.5 transition-colors"
+              title="Pause generation and save checkpoint"
+            >
+              <Pause className="w-3.5 h-3.5" />
+              <span>Pause</span>
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Paused / Quota Recovery Banner */}
+      {progressState.isPaused && !progressState.isComplete && (
+        <div className="bg-amber-500/10 border border-amber-500/50 p-4 mb-3 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-display text-xs uppercase tracking-[0.14em] text-amber-300 font-semibold">
+                Generation Paused — {Object.keys(progressState.strategicPlans || {}).length}/9 Strategic Plans Preserved
+              </div>
+              <p className="font-body text-xs text-muted mt-1">
+                {progressState.error || 'Checkpoint saved safely. Switch AI model/provider or resume when ready.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {availableModels.length > 0 && (
+              <select
+                value={resumeModelId}
+                onChange={(e) => setResumeModelId(e.target.value)}
+                className="bg-ink border border-line text-white text-xs font-mono px-2.5 py-1.5 focus:outline-none focus:border-accent"
+                aria-label="Select AI model to resume"
+              >
+                {availableModels.map(m => (
+                  <option key={m.id} value={m.id}>
+                    {m.providerName} — {m.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {onResume && (
+              <>
+                <button
+                  onClick={() => onResume(resumeModelId || undefined, false)}
+                  className="btn btn-sm btn--accent flex items-center gap-1.5"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  Resume Generation
+                </button>
+                <button
+                  onClick={() => onResume(resumeModelId || undefined, true)}
+                  className="btn btn-sm btn--ghost"
+                  title="Complete remaining steps locally without AI token usage"
+                >
+                  Finish Offline (Deterministic)
+                </button>
+              </>
+            )}
+            {onCancel && (
+              <button
+                onClick={onCancel}
+                className="font-display text-[11px] uppercase tracking-wider text-muted hover:text-white px-2"
+              >
+                Save & Exit
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Main Split Body */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0">

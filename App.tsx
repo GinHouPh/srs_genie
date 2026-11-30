@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Header } from './components/Header';
 import { LandingPage } from './components/LandingPage';
 import { WizardForm } from './components/WizardForm';
@@ -9,8 +9,9 @@ import { AdminConsole } from './components/admin/AdminConsole';
 import { McpHub } from './components/McpHub';
 import { ClientBillingPage } from './components/ClientBillingPage';
 import { UserProfilePage } from './components/UserProfilePage';
-import { AppState, ProjectInput, GeneratedContent, User, SubscriptionTier, GenerationProgressState, GenerationPhase, GenerationPhaseId, ProjectSession, PreviewSessionState, SRSFormData } from './types';
+import { AppState, ProjectInput, GeneratedContent, User, SubscriptionTier, GenerationProgressState, GenerationPhase, GenerationPhaseId, ProjectSession, PreviewSessionState, SRSFormData, GenerationCheckpoint } from './types';
 import { generateComprehensiveSpecPackage, downloadSpecsZip } from './services/specGeneratorService';
+import { SpecGenerationPausedError } from './services/specAgent';
 import { AgentGenerationViewport } from './components/AgentGenerationViewport';
 import { authService } from './services/authService';
 import { projectStore, SavedProjectRecord } from './services/projectStore';
@@ -193,9 +194,11 @@ export default function App() {
     draftText: '',
     filesGeneratedCount: 0,
     tasksExtractedCount: 0,
-    tokensStreamed: 28500,
+    tokensStreamed: 0,
     isComplete: false
   });
+  const generationAbortRef = useRef<AbortController | null>(null);
+  const activeGenerationInputRef = useRef<ProjectInput | null>(null);
 
   // Subscribe to project store: automatically purge active memory specs when active project is deleted
   useEffect(() => {
@@ -442,11 +445,30 @@ export default function App() {
     }
   };
 
-  // Generation Handler for comprehensive .specs
-  const handleFormSubmit = async (data: ProjectInput, selectedModelId?: string) => {
+  // Generation Handler for comprehensive .specs (supports fresh start & checkpoint resume)
+  const handleFormSubmit = async (
+    data: ProjectInput,
+    selectedModelId?: string,
+    resumeOptions?: {
+      resumeCheckpoint?: GenerationCheckpoint;
+      forceDeterministicRemaining?: boolean;
+      targetSessionId?: string;
+    }
+  ) => {
     if (!user) {
       handleOpenAuth('register');
       return;
+    }
+
+    const resumeCp = resumeOptions?.resumeCheckpoint;
+    if (!resumeCp) {
+      const userProjects = projectStore.getAllProjects(user);
+      const quota = saasStore.checkSpecQuota(user, userProjects.length);
+      if (!quota.allowed) {
+        setError(quota.reason || 'Monthly specification quota reached.');
+        setAppState(AppState.BILLING);
+        return;
+      }
     }
 
     const chosenModel = selectedModelId || 'gemini-2.5-flash';
@@ -454,6 +476,41 @@ export default function App() {
     setAppState(AppState.GENERATING);
     setActiveProjectName(data.name);
     setActiveProjectId(data.id);
+    setError(null);
+
+    const projectPayload: ProjectInput = {
+      ...data,
+      userId: user.id
+    };
+    activeGenerationInputRef.current = projectPayload;
+
+    generationAbortRef.current?.abort();
+    const abortController = new AbortController();
+    generationAbortRef.current = abortController;
+
+    const initialCheckpoint: GenerationCheckpoint = resumeCp
+      ? {
+          ...resumeCp,
+          wasInterrupted: true,
+          pauseReason: undefined,
+          errorMessage: undefined,
+          lastUpdatedAt: new Date().toISOString()
+        }
+      : {
+          currentPhaseId: 'strategic_planning',
+          completedPhases: ['intake'],
+          completedStrategicPlans: {},
+          filesGeneratedCount: 0,
+          tasksExtractedCount: 0,
+          inputTokens: 0,
+          outputTokens: 0,
+          wasInterrupted: true,
+          lastUpdatedAt: new Date().toISOString()
+        };
+
+    if (resumeOptions?.targetSessionId) {
+      sessionStore.setActiveSessionId(user.id, resumeOptions.targetSessionId);
+    }
 
     const genSession = sessionStore.upsertActiveSession(user.id, {
       appState: AppState.GENERATING,
@@ -462,16 +519,13 @@ export default function App() {
       projectName: data.name,
       selectedModelId: chosenModel,
       formData: data.formData,
-      generationCheckpoint: {
-        currentPhaseId: 'strategic_planning',
-        completedPhases: ['intake'],
-        filesGeneratedCount: 0,
-        tasksExtractedCount: 0,
-        wasInterrupted: true,
-        lastUpdatedAt: new Date().toISOString()
-      }
+      generationCheckpoint: initialCheckpoint
     });
     setActiveSession(genSession);
+
+    let liveCheckpoint: GenerationCheckpoint = { ...initialCheckpoint };
+    const restoredPlans = initialCheckpoint.completedStrategicPlans || initialCheckpoint.partialStrategicPlans || {};
+    const restoredTokens = (initialCheckpoint.inputTokens || 0) + (initialCheckpoint.outputTokens || 0);
 
     setGenerationProgress({
       phases: [
@@ -487,25 +541,26 @@ export default function App() {
           id: crypto.randomUUID(),
           timestamp: new Date().toLocaleTimeString(),
           type: 'thought',
-          title: 'Initializing SpecAgent Micro-Agent',
-          content: `Ingested 15-section questionnaire for "${data.name}". Beginning 8 Staging Planning Documents synthesis.`
+          title: resumeCp ? 'Resuming SpecAgent from Checkpoint' : 'Initializing SpecAgent Micro-Agent',
+          content: resumeCp
+            ? `Restored checkpoint for "${data.name}" (${Object.keys(restoredPlans).length}/9 strategic plans preserved). Continuing synthesis.`
+            : `Ingested 15-section questionnaire for "${data.name}". Beginning 9 Staging Planning Documents synthesis.`
         }
       ],
       draftText: '',
-      strategicPlans: {},
-      filesGeneratedCount: 0,
-      tasksExtractedCount: 0,
-      tokensStreamed: 28500,
-      isComplete: false
+      strategicPlans: { ...restoredPlans },
+      filesGeneratedCount: initialCheckpoint.filesGeneratedCount || 0,
+      tasksExtractedCount: initialCheckpoint.tasksExtractedCount || initialCheckpoint.dynamicTasks?.length || 0,
+      tokensStreamed: restoredTokens,
+      inputTokens: initialCheckpoint.inputTokens || 0,
+      outputTokens: initialCheckpoint.outputTokens || 0,
+      isComplete: false,
+      isPaused: false,
+      pauseReason: undefined,
+      error: undefined
     });
 
     try {
-      // Associate with current user
-      const projectPayload = {
-        ...data,
-        userId: user.id
-      };
-
       const packageResult = await generateComprehensiveSpecPackage(
         projectPayload,
         chosenModel,
@@ -560,11 +615,30 @@ export default function App() {
               currentPhaseId,
               filesGeneratedCount: filesCount,
               tasksExtractedCount: tasksCount,
+              tokensStreamed: logEntry.meta?.totalTokens ?? prev.tokensStreamed,
+              inputTokens: logEntry.meta?.inputTokens ?? prev.inputTokens,
+              outputTokens: logEntry.meta?.outputTokens ?? prev.outputTokens,
               draftText: draftText || prev.draftText,
               strategicPlans: nextPlans,
               phases: updatedPhases
             };
           });
+        },
+        {
+          resumeCheckpoint: initialCheckpoint,
+          abortSignal: abortController.signal,
+          forceDeterministicRemaining: resumeOptions?.forceDeterministicRemaining,
+          onCheckpoint: (patch) => {
+            liveCheckpoint = {
+              ...liveCheckpoint,
+              ...patch,
+              lastUpdatedAt: new Date().toISOString()
+            };
+            const updatedSess = sessionStore.updateSession(user.id, genSession.sessionId, {
+              generationCheckpoint: liveCheckpoint
+            });
+            if (updatedSess) setActiveSession(updatedSess);
+          }
         }
       );
 
@@ -590,6 +664,8 @@ export default function App() {
           completedPhases: ['intake', 'strategic_planning', 'reading_specs', 'updating_specs', 'finalizing'],
           filesGeneratedCount: Object.keys(packageResult.specsHierarchy || {}).length || 33,
           tasksExtractedCount: packageResult.implementationTasks.length,
+          inputTokens: liveCheckpoint.inputTokens,
+          outputTokens: liveCheckpoint.outputTokens,
           wasInterrupted: false,
           lastUpdatedAt: new Date().toISOString()
         }
@@ -600,6 +676,7 @@ export default function App() {
       setGenerationProgress(prev => ({
         ...prev,
         isComplete: true,
+        isPaused: false,
         currentPhaseId: 'finalizing',
         strategicPlans: packageResult.strategicPlans || prev.strategicPlans,
         filesGeneratedCount: Object.keys(packageResult.specsHierarchy || {}).length || 33,
@@ -607,10 +684,73 @@ export default function App() {
         phases: prev.phases.map(p => ({ ...p, status: 'completed' as const }))
       }));
     } catch (err: any) {
+      if (err instanceof SpecGenerationPausedError) {
+        liveCheckpoint = {
+          ...liveCheckpoint,
+          pauseReason: err.pauseReason,
+          errorMessage: err.message,
+          wasInterrupted: true,
+          lastUpdatedAt: new Date().toISOString()
+        };
+        const pausedSess = sessionStore.updateSession(user.id, genSession.sessionId, {
+          generationCheckpoint: liveCheckpoint
+        });
+        if (pausedSess) setActiveSession(pausedSess);
+
+        setGenerationProgress(prev => ({
+          ...prev,
+          isPaused: true,
+          pauseReason: err.pauseReason,
+          error: err.message,
+          failedPlanFiles: liveCheckpoint.failedPlans,
+          phases: prev.phases.map(p =>
+            p.id === prev.currentPhaseId && err.pauseReason !== 'user_paused'
+              ? { ...p, status: 'failed' as const }
+              : p
+          )
+        }));
+        return;
+      }
+
       console.error(err);
       setError(err?.message || 'Failed to generate content. Please try again.');
       setAppState(AppState.WIZARD);
     }
+  };
+
+  const handlePauseGeneration = () => {
+    generationAbortRef.current?.abort();
+  };
+
+  const handleResumeGeneration = (overrideModelId?: string, forceDeterministic?: boolean) => {
+    if (!user) return;
+    const cp = activeSession?.generationCheckpoint || interruptedSession?.generationCheckpoint;
+    const inputToUse: ProjectInput | null =
+      activeGenerationInputRef.current ||
+      (activeSession?.formData
+        ? {
+            id: activeSession.projectId || activeProjectId || `proj_${Date.now()}`,
+            name: activeSession.projectName || activeProjectName || 'Untitled Project',
+            version: '1.0.0',
+            lastModified: new Date(),
+            status: 'draft',
+            formData: activeSession.formData,
+            tenantId: user.tenantId,
+            userId: user.id
+          }
+        : null);
+
+    if (!inputToUse) {
+      setError('Cannot resume: form input context was not found.');
+      setAppState(AppState.DASHBOARD);
+      return;
+    }
+
+    handleFormSubmit(inputToUse, overrideModelId || activeModelId, {
+      resumeCheckpoint: cp,
+      forceDeterministicRemaining: forceDeterministic,
+      targetSessionId: activeSession?.sessionId
+    });
   };
 
   const handlePlanUpdated = (newPlan: SubscriptionTier) => {
@@ -701,7 +841,11 @@ export default function App() {
         ) : (
           <>
             {/* Interrupted Generation Recovery Banner */}
-            {interruptedSession && appState === AppState.DASHBOARD && user && (
+            {interruptedSession && appState === AppState.DASHBOARD && user && (() => {
+              const cp = interruptedSession.generationCheckpoint;
+              const preservedPlansCount = Object.keys(cp?.completedStrategicPlans || cp?.partialStrategicPlans || {}).length;
+              const hasCheckpoint = preservedPlansCount > 0 || (cp?.dynamicTasks?.length || 0) > 0;
+              return (
               <div className="w-full max-w-5xl mx-auto mt-4 px-4">
                 <div className="p-4 border border-amber-500/50 bg-amber-500/10 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                   <div>
@@ -709,30 +853,64 @@ export default function App() {
                       Interrupted Generation Detected
                     </div>
                     <p className="font-body text-xs text-muted mt-1">
-                      Spec synthesis for <strong className="text-white">{interruptedSession.projectName}</strong> was interrupted when the tab closed. Your questionnaire answers were preserved.
+                      Spec synthesis for <strong className="text-white">{interruptedSession.projectName}</strong> was interrupted
+                      {cp?.pauseReason ? ` (${cp.pauseReason.replace('_', ' ')})` : ' when the tab closed'}.{' '}
+                      {hasCheckpoint
+                        ? `${preservedPlansCount}/9 strategic plans${cp?.dynamicTasks?.length ? ` and ${cp.dynamicTasks.length} tasks` : ''} were preserved.`
+                        : 'Your questionnaire answers were preserved.'}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
                     {interruptedSession.formData && (
-                      <button
-                        onClick={() => {
-                          const projInput: ProjectInput = {
-                            id: interruptedSession.projectId || `proj_${Date.now()}`,
-                            name: interruptedSession.projectName,
-                            version: '1.0.0',
-                            lastModified: new Date(),
-                            status: 'draft',
-                            formData: interruptedSession.formData!,
-                            tenantId: user.tenantId,
-                            userId: user.id
-                          };
-                          setInterruptedSession(null);
-                          handleFormSubmit(projInput, interruptedSession.selectedModelId);
-                        }}
-                        className="btn btn-sm btn--accent"
-                      >
-                        Re-run Generation
-                      </button>
+                      <>
+                        <button
+                          onClick={() => {
+                            const projInput: ProjectInput = {
+                              id: interruptedSession.projectId || `proj_${Date.now()}`,
+                              name: interruptedSession.projectName,
+                              version: '1.0.0',
+                              lastModified: new Date(),
+                              status: 'draft',
+                              formData: interruptedSession.formData!,
+                              tenantId: user.tenantId,
+                              userId: user.id
+                            };
+                            const targetSessId = interruptedSession.sessionId;
+                            setInterruptedSession(null);
+                            handleFormSubmit(projInput, interruptedSession.selectedModelId, {
+                              resumeCheckpoint: hasCheckpoint ? cp : undefined,
+                              targetSessionId: targetSessId
+                            });
+                          }}
+                          className="btn btn-sm btn--accent"
+                        >
+                          {hasCheckpoint ? 'Resume from Checkpoint' : 'Re-run Generation'}
+                        </button>
+                        {hasCheckpoint && (
+                          <button
+                            onClick={() => {
+                              const projInput: ProjectInput = {
+                                id: interruptedSession.projectId || `proj_${Date.now()}`,
+                                name: interruptedSession.projectName,
+                                version: '1.0.0',
+                                lastModified: new Date(),
+                                status: 'draft',
+                                formData: interruptedSession.formData!,
+                                tenantId: user.tenantId,
+                                userId: user.id
+                              };
+                              const targetSessId = interruptedSession.sessionId;
+                              setInterruptedSession(null);
+                              handleFormSubmit(projInput, interruptedSession.selectedModelId, {
+                                targetSessionId: targetSessId
+                              });
+                            }}
+                            className="btn btn-sm btn--ghost"
+                          >
+                            Start Fresh
+                          </button>
+                        )}
+                      </>
                     )}
                     <button
                       onClick={() => {
@@ -754,7 +932,8 @@ export default function App() {
                   </div>
                 </div>
               </div>
-            )}
+              );
+            })()}
 
             {/* Error notification banner if any */}
             {error && (
@@ -876,6 +1055,7 @@ export default function App() {
           <div className="w-full animate-in fade-in duration-500">
             <AgentGenerationViewport
               projectName={activeProjectName || 'Project'}
+              selectedModelId={activeModelId}
               selectedModelName={saasStore.getAvailableModels().find(m => m.id === activeModelId)?.name || 'Gemini 2.5 Flash'}
               progressState={generationProgress}
               onExploreSpecs={() => setAppState(AppState.RESULT)}
@@ -885,7 +1065,9 @@ export default function App() {
                 }
               }}
               onOpenMcpHub={() => setAppState(AppState.MCP_HUB)}
-              onCancel={() => setAppState(AppState.WIZARD)}
+              onPause={handlePauseGeneration}
+              onResume={handleResumeGeneration}
+              onCancel={handleBackToDash}
             />
           </div>
         )}
