@@ -27,7 +27,7 @@ export const STRATEGIC_PLAN_DEFINITIONS: StrategicPlanDefinition[] = [
     title: 'Parent Project Plan (Master Blueprint)',
     role: 'Principal Enterprise Solutions Architect & Lead Project Planner',
     description: 'Comprehensive 26-part software development project plan with business analysis, scope, WBS, risk, cost, operations, and traceability.',
-    downstreamSpecs: ['foundation/brief.md', 'foundation/glossary.md', 'execution/tasks.md', 'state/decisions_log.md']
+    downstreamSpecs: ['foundation/brief.md', 'foundation/glossary.md', 'foundation/assumptions.md', 'execution/tasks.md', 'state/decisions_log.md', 'state/traceability.md']
   },
   {
     id: 'prd',
@@ -35,7 +35,7 @@ export const STRATEGIC_PLAN_DEFINITIONS: StrategicPlanDefinition[] = [
     title: 'Product Requirements Document (PRD)',
     role: 'Principal Product Manager',
     description: 'Executive vision, user personas, problem scope, functional specifications, and Gherkin user flows.',
-    downstreamSpecs: ['foundation/brief.md', 'foundation/glossary.md', 'domain/user_stories.md']
+    downstreamSpecs: ['foundation/brief.md', 'foundation/glossary.md', 'domain/capabilities.md', 'domain/user_stories.md', 'domain/workflows.md']
   },
   {
     id: 'designs',
@@ -43,7 +43,7 @@ export const STRATEGIC_PLAN_DEFINITIONS: StrategicPlanDefinition[] = [
     title: 'UI/UX & Design Systems Specification',
     role: 'Lead UI/UX Systems Designer & Frontend Architect',
     description: 'Design system tokens, complete application route table, component hierarchy, and interactive UX states.',
-    downstreamSpecs: ['contracts/ui_contracts.md', 'implementation/frontend_guide.md']
+    downstreamSpecs: ['contracts/ui_contracts.md', 'contracts/design_system.md', 'contracts/user_flows.md', 'implementation/frontend_guide.md']
   },
   {
     id: 'architecture',
@@ -51,7 +51,7 @@ export const STRATEGIC_PLAN_DEFINITIONS: StrategicPlanDefinition[] = [
     title: 'System Architecture & Security Topology',
     role: 'Chief Enterprise Architect',
     description: 'End-to-end system topology Mermaid chart, layered clean architecture, session caching, and zero-trust security.',
-    downstreamSpecs: ['architecture/system_design.md', 'architecture/security_model.md']
+    downstreamSpecs: ['architecture/system_design.md', 'architecture/module_map.md', 'architecture/security_model.md', 'domain/nfr.md']
   },
   {
     id: 'tech_spec',
@@ -67,7 +67,7 @@ export const STRATEGIC_PLAN_DEFINITIONS: StrategicPlanDefinition[] = [
     title: 'Execution Roadmap & Dynamic Task Backlog',
     role: 'Technical Program Manager & Agile Delivery Lead',
     description: '15-25+ dynamic atomic tasks, Mermaid dependency DAG, and 4-sprint milestone roadmap.',
-    downstreamSpecs: ['execution/tasks.md', 'execution/dependency_graph.md', 'execution/sprint_plan.md']
+    downstreamSpecs: ['execution/tasks.md', 'execution/dependency_graph.md', 'execution/milestones.md', 'execution/sprint_plan.md']
   },
   {
     id: 'risk',
@@ -75,7 +75,7 @@ export const STRATEGIC_PLAN_DEFINITIONS: StrategicPlanDefinition[] = [
     title: 'Risk Register, Threat Model & Compliance',
     role: 'CISO & Compliance Officer',
     description: 'OWASP Top 10 threat modeling, regulatory compliance (GDPR/SOC2), failure modes, and Architecture Decision Records (ADRs).',
-    downstreamSpecs: ['architecture/security_model.md', 'state/decisions_log.md', 'state/known_issues.md']
+    downstreamSpecs: ['foundation/risks.md', 'architecture/security_model.md', 'state/decisions_log.md', 'state/known_issues.md']
   },
   {
     id: 'qa',
@@ -91,7 +91,7 @@ export const STRATEGIC_PLAN_DEFINITIONS: StrategicPlanDefinition[] = [
     title: 'DevOps, CI/CD & Release Engineering',
     role: 'Staff DevOps & Site Reliability Engineer',
     description: 'Multi-stage Dockerfiles, docker-compose.yml, GitHub Actions CI/CD pipeline, and environment secret matrix.',
-    downstreamSpecs: ['implementation/infrastructure.md', 'implementation/coding_standards.md', 'state/current_state.md']
+    downstreamSpecs: ['implementation/infrastructure.md', 'implementation/coding_standards.md', 'operations/release_plan.md', 'operations/runbook.md', 'state/current_state.md']
   }
 ];
 

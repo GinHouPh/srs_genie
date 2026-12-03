@@ -37,7 +37,7 @@ import {
 import { compileConsolidatedIeee830SRS } from './srsDocumentCompiler';
 
 /**
- * Architecture rules specification describing the 33-file System 2 Multi-Agent .specs hierarchy,
+ * Architecture rules specification describing the 61-file system2specs v2.0.0 Multi-Agent hierarchy,
  * roles, dependency DAG, and regeneration cascade triggers.
  */
 export interface SpecArchitectureRule {
@@ -58,13 +58,33 @@ export const SPEC_ARCHITECTURE_RULES: SpecArchitectureRule[] = [
     triggersRegen: ['_index.md', 'coordination/*', 'agents/*'],
     description: 'Universal root manifest parsed by AI agents before touching any repository file.'
   },
+  {
+    path: 'CLAUDE.md',
+    tier: 'Root',
+    role: 'claude-adapter',
+    dependsOn: ['AGENTS.md'],
+    description: 'Claude Code adapter importing AGENTS.md and setting worktree/session conventions.'
+  },
+  {
+    path: '.github/workflows/specs-check.yml',
+    tier: 'Root',
+    role: 'ci-specs-check',
+    dependsOn: ['tools/specs.sh'],
+    description: 'GitHub Actions PR workflow running specs.sh check and scope verification.'
+  },
   // Entry
   {
     path: '_index.md',
     tier: 'Entry',
     role: 'multi-agent-navigation-manifest',
     dependsOn: ['AGENTS.md'],
-    description: 'Root navigation manifest and regeneration cascade rules read first by AI agents.'
+    description: 'Root navigation manifest, profiles, and regeneration cascade rules read first by AI agents.'
+  },
+  {
+    path: 'CHANGELOG.md',
+    tier: 'Entry',
+    role: 'methodology-changelog',
+    description: 'Version history and migration guide for system2specs v2.0.0.'
   },
   // Tier 0
   {
@@ -72,23 +92,57 @@ export const SPEC_ARCHITECTURE_RULES: SpecArchitectureRule[] = [
     tier: 'Tier 0',
     role: 'source-of-truth',
     triggersRegen: ['domain/*', 'architecture/*', 'contracts/*', 'implementation/*', 'execution/*'],
-    description: 'Authoritative product brief: scope, user roles, non-negotiables, boundary constraints.'
+    description: 'Authoritative product brief: scope, user roles, profile, autonomy, budgets, non-negotiables.'
   },
   {
     path: 'foundation/glossary.md',
     tier: 'Tier 0',
     role: 'canonical-vocabulary',
     triggersRegen: ['all files (for term consistency)'],
-    description: 'Canonical domain terms and definitions to prevent terminology drift.'
+    description: 'Canonical domain terms and forbidden synonyms to prevent terminology drift.'
+  },
+  {
+    path: 'foundation/assumptions.md',
+    tier: 'Tier 0',
+    role: 'assumptions-ledger',
+    dependsOn: ['foundation/brief.md'],
+    description: 'Tracked assumptions with confidence scores and validation phases.'
+  },
+  {
+    path: 'foundation/risks.md',
+    tier: 'Tier 0',
+    role: 'risk-register',
+    dependsOn: ['foundation/brief.md'],
+    description: 'Technical, delivery, and security risks with mitigations and triggers.'
+  },
+  {
+    path: 'foundation/research.md',
+    tier: 'Tier 0',
+    role: 'discovery-research',
+    description: 'Stack shortlist, build-vs-adopt analysis, and domain findings.'
+  },
+  {
+    path: 'foundation/component_catalog.md',
+    tier: 'Tier 0',
+    role: 'component-catalog',
+    description: 'Profile-mapped planning components for Light, Standard, and Deep projects.'
   },
   // Tier 1
+  {
+    path: 'domain/capabilities.md',
+    tier: 'Tier 1',
+    role: 'product-capabilities',
+    dependsOn: ['foundation/brief.md'],
+    triggersRegen: ['domain/user_stories.md'],
+    description: 'Vision, measurable objectives, capability map, MoSCoW, and non-goals.'
+  },
   {
     path: 'domain/user_stories.md',
     tier: 'Tier 1',
     role: 'user-stories',
-    dependsOn: ['foundation/brief.md'],
+    dependsOn: ['foundation/brief.md', 'domain/capabilities.md'],
     triggersRegen: ['execution/tasks.md', 'implementation/testing_strategy.md'],
-    description: 'Gherkin acceptance criteria and user persona flows.'
+    description: 'Given/When/Then acceptance criteria, negative cases, and capability links.'
   },
   {
     path: 'domain/domain_rules.md',
@@ -96,16 +150,39 @@ export const SPEC_ARCHITECTURE_RULES: SpecArchitectureRule[] = [
     role: 'business-invariants',
     dependsOn: ['foundation/brief.md'],
     triggersRegen: ['architecture/*', 'contracts/*'],
-    description: 'Non-negotiable business rules and database invariants (DR-001..DR-008).'
+    description: 'Non-negotiable business rules and database invariants (DR-001..DR-NNN).'
+  },
+  {
+    path: 'domain/nfr.md',
+    tier: 'Tier 1',
+    role: 'non-functional-requirements',
+    dependsOn: ['foundation/brief.md'],
+    triggersRegen: ['architecture/system_design.md', 'implementation/testing_strategy.md'],
+    description: 'Measurable latency, availability, scalability, and compliance targets.'
+  },
+  {
+    path: 'domain/workflows.md',
+    tier: 'Tier 1',
+    role: 'domain-workflows',
+    dependsOn: ['domain/user_stories.md', 'domain/domain_rules.md'],
+    description: 'Entity state machines, lifecycle transitions, and error catalog.'
   },
   // Tier 2
   {
     path: 'architecture/system_design.md',
     tier: 'Tier 2',
     role: 'system-architecture',
-    dependsOn: ['foundation/brief.md', 'domain/domain_rules.md'],
+    dependsOn: ['foundation/brief.md', 'domain/domain_rules.md', 'domain/nfr.md'],
     triggersRegen: ['contracts/*', 'implementation/*'],
-    description: 'Component architecture, Mermaid topologies, and inter-service flow.'
+    description: 'Component architecture, cross-cutting design, integrations, and inter-service flow.'
+  },
+  {
+    path: 'architecture/module_map.md',
+    tier: 'Tier 2',
+    role: 'module-ownership-map',
+    dependsOn: ['architecture/system_design.md'],
+    triggersRegen: ['execution/tasks.md'],
+    description: 'Module boundaries, allowed dependencies, and owned filesystem paths.'
   },
   {
     path: 'architecture/data_model.md',
@@ -113,7 +190,7 @@ export const SPEC_ARCHITECTURE_RULES: SpecArchitectureRule[] = [
     role: 'canonical-data-model',
     dependsOn: ['domain/domain_rules.md', 'domain/user_stories.md'],
     triggersRegen: ['contracts/database_schema.md', 'contracts/api_contracts.md', 'contracts/ui_contracts.md'],
-    description: 'Canonical entities, relationships, primary keys, and foreign keys.'
+    description: 'Canonical entities, lifecycle, classification, relationships, and keys.'
   },
   {
     path: 'architecture/security_model.md',
@@ -121,7 +198,7 @@ export const SPEC_ARCHITECTURE_RULES: SpecArchitectureRule[] = [
     role: 'security-and-auth',
     dependsOn: ['domain/user_stories.md', 'domain/domain_rules.md'],
     triggersRegen: ['contracts/api_contracts.md'],
-    description: 'Authentication strategy, RBAC permission matrix, and token lifecycle.'
+    description: 'Authentication strategy, RBAC matrix, threat model, secrets, and privacy.'
   },
   // Tier 3
   {
@@ -130,7 +207,7 @@ export const SPEC_ARCHITECTURE_RULES: SpecArchitectureRule[] = [
     role: 'api-contracts',
     dependsOn: ['architecture/data_model.md', 'architecture/security_model.md'],
     triggersRegen: ['contracts/ui_contracts.md', 'implementation/testing_strategy.md'],
-    description: 'OpenAPI REST endpoints, JSON request/response payloads, and status codes.'
+    description: 'OpenAPI/CLI/webhook contracts, JSON request/response payloads, and error schemas.'
   },
   {
     path: 'contracts/database_schema.md',
@@ -138,7 +215,7 @@ export const SPEC_ARCHITECTURE_RULES: SpecArchitectureRule[] = [
     role: 'database-schema',
     dependsOn: ['architecture/data_model.md'],
     triggersRegen: ['implementation/backend_guide.md'],
-    description: 'Production PostgreSQL/MySQL DDL migrations, indexes, constraints, and RLS.'
+    description: 'Production PostgreSQL/MySQL DDL migrations, indexes, constraints, and triggers.'
   },
   {
     path: 'contracts/ui_contracts.md',
@@ -147,6 +224,21 @@ export const SPEC_ARCHITECTURE_RULES: SpecArchitectureRule[] = [
     dependsOn: ['architecture/system_design.md', 'contracts/api_contracts.md'],
     triggersRegen: ['implementation/frontend_guide.md'],
     description: 'Route tables, component state contracts, and UX states.'
+  },
+  {
+    path: 'contracts/design_system.md',
+    tier: 'Tier 3',
+    role: 'design-system-tokens',
+    dependsOn: ['foundation/brief.md'],
+    triggersRegen: ['contracts/ui_contracts.md', 'implementation/frontend_guide.md'],
+    description: 'Design tokens, typography, color palette, and component primitives.'
+  },
+  {
+    path: 'contracts/user_flows.md',
+    tier: 'Tier 3',
+    role: 'user-flows',
+    dependsOn: ['domain/user_stories.md', 'contracts/ui_contracts.md'],
+    description: 'End-to-end navigation and interactive user journeys.'
   },
   // Tier 4
   {
@@ -160,7 +252,7 @@ export const SPEC_ARCHITECTURE_RULES: SpecArchitectureRule[] = [
     path: 'implementation/frontend_guide.md',
     tier: 'Tier 4',
     role: 'frontend-guide',
-    dependsOn: ['contracts/ui_contracts.md'],
+    dependsOn: ['contracts/ui_contracts.md', 'contracts/design_system.md'],
     description: 'Component patterns, custom hooks, and state management.'
   },
   {
@@ -168,14 +260,14 @@ export const SPEC_ARCHITECTURE_RULES: SpecArchitectureRule[] = [
     tier: 'Tier 4',
     role: 'infrastructure',
     dependsOn: ['architecture/system_design.md'],
-    description: 'Multi-stage Dockerfiles, Docker Compose, CI/CD, and environment variables.'
+    description: 'Project commands, Dockerfiles, CI/CD, observability, backup, and environment variables.'
   },
   {
     path: 'implementation/testing_strategy.md',
     tier: 'Tier 4',
     role: 'testing-strategy',
-    dependsOn: ['domain/user_stories.md', 'contracts/api_contracts.md'],
-    description: 'Unit, integration, and E2E test coverage targets and mocking rules.'
+    dependsOn: ['domain/user_stories.md', 'contracts/api_contracts.md', 'domain/nfr.md'],
+    description: 'Unit, integration, E2E, and non-functional test coverage targets and mocking rules.'
   },
   {
     path: 'implementation/coding_standards.md',
@@ -188,22 +280,57 @@ export const SPEC_ARCHITECTURE_RULES: SpecArchitectureRule[] = [
     path: 'execution/tasks.md',
     tier: 'Tier 5',
     role: 'canonical-task-list',
-    dependsOn: ['domain/user_stories.md', 'architecture/system_design.md', 'contracts/*'],
-    description: 'Granular, atomic task backlog with scope boundaries, capabilities, and verification targets.'
+    dependsOn: ['domain/user_stories.md', 'architecture/module_map.md', 'contracts/*'],
+    description: 'Vertical-slice task contracts with execution mode, tests first, done when, and scope boundaries.'
   },
   {
     path: 'execution/dependency_graph.md',
     tier: 'Tier 5',
     role: 'dependency-graph',
     dependsOn: ['execution/tasks.md'],
-    description: 'Mermaid Directed Acyclic Graph (DAG) visualizing execution sequence and parallel groups.'
+    description: 'Mermaid Directed Acyclic Graph (DAG) visualizing execution sequence and parallel lanes.'
+  },
+  {
+    path: 'execution/milestones.md',
+    tier: 'Tier 5',
+    role: 'milestones',
+    dependsOn: ['execution/tasks.md'],
+    description: 'Delivery milestones, exit criteria, and verification gates.'
+  },
+  {
+    path: 'execution/spikes.md',
+    tier: 'Tier 5',
+    role: 'technical-spikes',
+    dependsOn: ['foundation/assumptions.md', 'foundation/risks.md'],
+    description: 'Time-boxed experiments resolving high-risk architectural unknowns.'
   },
   {
     path: 'execution/sprint_plan.md',
     tier: 'Tier 5',
     role: 'sprint-plan',
     dependsOn: ['execution/tasks.md'],
-    description: 'Multi-agent sprint scope, task allocations, worktree branches, and Definition of Done.'
+    description: 'Multi-agent sprint scope, lane allocations, and Definition of Done.'
+  },
+  // Operations
+  {
+    path: 'operations/release_plan.md',
+    tier: 'Operations',
+    role: 'release-plan',
+    dependsOn: ['implementation/infrastructure.md', 'execution/milestones.md'],
+    description: 'Pre-release checklist, rollout strategy, and rollback triggers.'
+  },
+  {
+    path: 'operations/runbook.md',
+    tier: 'Operations',
+    role: 'ops-runbook',
+    dependsOn: ['implementation/infrastructure.md'],
+    description: 'Monitoring, incident response, backup, and recovery procedures.'
+  },
+  {
+    path: 'operations/handoff.md',
+    tier: 'Operations',
+    role: 'project-handoff',
+    description: 'Ownership transfer, credentials checklist, and maintenance cadence.'
   },
   // Coordination
   {
@@ -211,43 +338,71 @@ export const SPEC_ARCHITECTURE_RULES: SpecArchitectureRule[] = [
     tier: 'Coordination',
     role: 'multi-agent-protocol',
     dependsOn: ['AGENTS.md', '_index.md'],
-    description: 'Rules of engagement, Git worktree isolation, atomic push claiming, leases, and boundary rules.'
+    description: 'Git worktree isolation, atomic claim/TASK-NNN branches, leases, and integrator merge authority.'
   },
   {
     path: 'coordination/task_board.md',
     tier: 'Coordination',
-    role: 'live-task-board',
+    role: 'task-board-snapshot',
     dependsOn: ['execution/tasks.md', 'coordination/protocol.md'],
-    description: 'Live task board tracking real-time status, active 4-hour leases, blockers, and reviewer assignments.'
+    description: 'Derived task board snapshot generated from git refs and state/completed/.'
   },
   {
     path: 'coordination/agent_registry.md',
     tier: 'Coordination',
     role: 'agent-registry',
     dependsOn: ['coordination/protocol.md'],
-    description: 'Agent session registry monitoring platform identity, active worktree branches, and heartbeats.'
+    description: 'Index pointing to per-session files in coordination/sessions/.'
   },
   // Agents Runbooks
+  {
+    path: 'agents/planning_pipeline.md',
+    tier: 'Agents',
+    role: 'planning-pipeline-runbook',
+    dependsOn: ['AGENTS.md'],
+    description: 'Plan mode pipeline (P0–P7) from triage and discovery to baseline/v1.'
+  },
+  {
+    path: 'agents/plan_validation.md',
+    tier: 'Agents',
+    role: 'plan-validation-runbook',
+    dependsOn: ['agents/planning_pipeline.md'],
+    description: 'Phase critic checklists and requirement ambiguity linter rules.'
+  },
+  {
+    path: 'agents/human_gates.md',
+    tier: 'Agents',
+    role: 'human-gates-runbook',
+    dependsOn: ['agents/planning_pipeline.md'],
+    description: 'Human gates (G1–G4), autonomy levels (A1–A3), and structured question format.'
+  },
+  {
+    path: 'agents/roles.md',
+    tier: 'Agents',
+    role: 'agent-roles',
+    dependsOn: ['coordination/protocol.md'],
+    description: 'Orchestrator, builder, reviewer, and integrator role authorities.'
+  },
   {
     path: 'agents/onboarding.md',
     tier: 'Agents',
     role: 'agent-onboarding-runbook',
     dependsOn: ['coordination/protocol.md'],
-    description: '5-step bootstrap checklist, worktree setup, session registration, and message log init.'
+    description: '5-step bootstrap checklist, worktree setup, per-session file, and message stream init.'
   },
   {
     path: 'agents/lifecycle.md',
     tier: 'Agents',
     role: 'agent-lifecycle-runbook',
     dependsOn: ['agents/onboarding.md', 'coordination/protocol.md'],
-    description: '6-phase agent lifecycle from bootstrap, task claiming, bounded coding to peer verification.'
+    description: '6-phase agent lifecycle from bootstrap, atomic claim, bounded coding to peer verification.'
   },
   {
     path: 'agents/task_execution.md',
     tier: 'Agents',
     role: 'task-execution-guide',
     dependsOn: ['implementation/coding_standards.md'],
-    description: 'Scope boundary invariants (INCLUDED/EXCLUDED allowlists) and zero-regression coding patterns.'
+    description: 'Scope boundary invariants (INCLUDED/EXCLUDED allowlists) and tests-first coding.'
   },
   {
     path: 'agents/communication.md',
@@ -261,7 +416,7 @@ export const SPEC_ARCHITECTURE_RULES: SpecArchitectureRule[] = [
     tier: 'Agents',
     role: 'verification-standard',
     dependsOn: ['implementation/testing_strategy.md'],
-    description: 'Mandatory completion evidence blocks, deterministic test command logging, and peer review gates.'
+    description: 'Mandatory completion evidence files in state/completed/ and peer review gates.'
   },
   {
     path: 'agents/conflict_resolution.md',
@@ -270,24 +425,49 @@ export const SPEC_ARCHITECTURE_RULES: SpecArchitectureRule[] = [
     dependsOn: ['coordination/protocol.md'],
     description: 'Deterministic recovery algorithms for claim collisions, crashed agent reclaims, and merge conflicts.'
   },
-  // State
+  // State & Tools
   {
     path: 'state/current_state.md',
     tier: 'State',
     role: 'live-state',
-    description: 'Multi-session handoff ledger, active workstreams, build status, and next actions.'
+    description: 'Project phase ledger (planning/building/releasing), active milestone, and open gates.'
   },
   {
     path: 'state/decisions_log.md',
     tier: 'State',
     role: 'decisions-log',
-    description: 'Architecture Decision Records (ADRs) with session attribution and trade-off rationale.'
+    description: 'Architecture Decision Records (ADRs) with reversibility, driving requirements, and revisit triggers.'
+  },
+  {
+    path: 'state/change_requests.md',
+    tier: 'State',
+    role: 'change-requests',
+    description: 'Formal change request log required before modifying approved contracts.'
+  },
+  {
+    path: 'state/traceability.md',
+    tier: 'State',
+    role: 'traceability-matrix',
+    dependsOn: ['domain/capabilities.md', 'domain/user_stories.md', 'execution/tasks.md'],
+    description: 'End-to-end traceability from goals to capabilities, stories, rules, and tasks.'
+  },
+  {
+    path: 'state/learning_log.md',
+    tier: 'State',
+    role: 'learning-log',
+    description: 'Retrospectives, gotchas, and recurring pattern improvements.'
   },
   {
     path: 'state/known_issues.md',
     tier: 'State',
     role: 'known-issues',
-    description: 'Known limitations, tech debt watchpoints, and deferred v2 items.'
+    description: 'Known limitations, tech debt watchpoints, and deferred items.'
+  },
+  {
+    path: 'tools/specs.sh',
+    tier: 'Tools',
+    role: 'coordination-cli',
+    description: 'Zero-dependency bash helper for check, status, next, claim, renew, release, scope, and messages.'
   }
 ];
 
@@ -298,7 +478,7 @@ export const SPEC_ARCHITECTURE_RULES: SpecArchitectureRule[] = [
  * 1. Consolidate SRS form answers into context
  * 2. Generate the 9 Specialized Strategic Planning Documents (Parent Project Plan, PRD, designs, architecture, tech_spec, roadmap, risk, qa, deployment)
  * 3. Read & understand .specs architecture rules (tiers, dependencies, regeneration cascades)
- * 4. Update the 22 .specs files & dynamic tasks based on the 9 Specialized Planning Documents
+ * 4. Update the system2specs v2.0.0 .specs files & dynamic tasks based on the 9 Specialized Planning Documents
  * 5. Finalize and package for Viewport Previews, ZIP exports, and MCP
  */
 export class SpecGenerationPausedError extends Error {
@@ -860,14 +1040,14 @@ ${Object.entries(this.strategicPlans).map(([filename, doc]) => `## Document: ${f
     this.emit({
       type: 'action',
       title: 'Validating Tier Dependency DAG & Cascade Rules',
-      content: `Agent parsed regeneration rules:\n${cascades.map(c => `• ${c}`).join('\n')}\nPlanning topological compilation of the 33 canonical spec & coordination files mapped from the 9 Strategic Planning Documents.`
+      content: `Agent parsed regeneration rules:\n${cascades.map(c => `• ${c}`).join('\n')}\nPlanning topological compilation of the ${SPEC_ARCHITECTURE_RULES.length} system2specs v2.0.0 spec, operations, coordination, and tooling files mapped from the 9 Strategic Planning Documents.`
     });
 
     return SPEC_ARCHITECTURE_RULES;
   }
 
   /**
-   * Step 4: Derives dynamic tasks and compiles the 33 .specs files from the 9 Strategic Planning Documents
+   * Step 4: Derives dynamic tasks and compiles the system2specs v2.0.0 .specs files from the 9 Strategic Planning Documents
    */
   async updateSpecsFromPlan(): Promise<{ specs: Record<string, string>; tasks: VibeTask[] }> {
     this.checkAborted();
