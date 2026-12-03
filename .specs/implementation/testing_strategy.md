@@ -150,3 +150,35 @@ test('US-001: user can register and access dashboard', async ({ page }) => {
 |------|-----------|-----------|--------|
 | DR-001 | `[resource].service.test.ts` | [test name] | todo |
 | DR-002 | `[resource].service.test.ts` | [test name] | todo |
+
+---
+
+## Test commands
+
+Use the commands in `implementation/infrastructure.md` → Project commands. Do not invent commands.
+
+## Test data
+
+Factories/fixtures strategy, seed data, anonymized samples only (no real personal data), deterministic time and randomness, cleanup between tests.
+
+## Contract tests
+
+Every endpoint in `contracts/api_contracts.md` has tests for success, each documented error code, auth failure and validation failure. Consumers test against mocks generated from the contract, so producer and consumer tasks can run in parallel.
+
+## Non-functional tests
+
+| Type | Target (from `domain/nfr.md`) | Tool | When run |
+|---|---|---|---|
+| Performance / load | | | Before release; nightly (Deep) |
+| Security (scan, abuse cases) | | | Every CI run / release |
+| Accessibility | | | Per UI task |
+| Resilience (failure injection) | | | Deep |
+| Backup/restore and migration rollback | | | Before release |
+
+## Flaky tests
+
+A test that fails intermittently is quarantined with a `known_issues.md` entry and fixed before the milestone ends; do not re-run until green.
+
+## Test-first rule
+
+Each task's `Tests first` list is written, seen to fail, then the implementation is written. The evidence file records the failing-then-passing run.

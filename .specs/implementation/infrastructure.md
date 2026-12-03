@@ -1,18 +1,37 @@
 ---
 tier: 4
 role: infrastructure-and-deployment
-depends-on: architecture/system_design.md · architecture/security_model.md
-feeds-into: execution/tasks.md
+depends-on: architecture/system_design.md · architecture/security_model.md · domain/nfr.md
+feeds-into: execution/tasks.md · operations/runbook.md · README.md
 owner: AI-generated · human-reviewed
 updated: YYYY-MM-DD
 ---
 
 # Infrastructure
 
-> AI instruction: Use this file when generating Dockerfiles, CI configs, deploy scripts,
+> AI instruction: The **Project commands** table below is the single place where build, test, lint and run commands are defined. Every task's `Verification target`, CI file and the README must use these commands; nothing else in the specs hard-codes a toolchain. Fill the table in P4/P5 from the chosen stack (and replace the Node/Docker examples further down if the stack differs). Use this file also when generating Dockerfiles, CI configs, deploy scripts,
 > or environment variable references. Do not use env var names not defined in the
 > env var schema below. Do not introduce cloud resources not listed in the
 > resource map.
+
+---
+
+## Project commands (single source of truth)
+
+| Purpose | Command | Notes |
+|---|---|---|
+| Install dependencies | `[e.g. npm ci]` | |
+| Build | `[e.g. npm run build]` | |
+| Lint / format check | `[e.g. npm run lint]` | |
+| Type / static analysis | `[e.g. npx tsc --noEmit]` | |
+| Unit tests | `[e.g. npm test]` | |
+| Integration tests | `[command]` | needs DB |
+| End-to-end tests | `[command]` | |
+| Coverage | `[command]` | threshold in `testing_strategy.md` |
+| Dependency / vulnerability scan | `[command]` | |
+| Secret scan | `[command]` | |
+| Run locally | `[command]` | |
+| Migrate (up / down) | `[commands]` | |
 
 ---
 
@@ -135,3 +154,35 @@ on: push to main / PR to main
 | API CPU | > 70% for 5 min | Add 1 instance |
 | DB connections | > 80% pool | Increase pool size or read replica |
 | Response p95 | > 2000ms | Alert + investigate |
+
+---
+
+## CI/CD gates (every change)
+
+Build · lint · static analysis · unit · integration · contract tests · dependency scan · secret scan · license check (Deep). Merge only when all pass. Production deploy needs human approval at every autonomy level.
+
+## Observability
+
+| Aspect | Standard |
+|---|---|
+| Logging | Structured (JSON), correlation ID per request, no secrets or personal data |
+| Metrics | Request rate, error rate, latency (p50/p95/p99), saturation, business metrics from the brief |
+| Tracing | [if distributed] |
+| Alerts | Defined in `operations/runbook.md` → Alerts; each alert has an action |
+| Health | `/health` (liveness) and `/ready` (readiness) |
+
+## Backup and recovery
+
+| Item | Target |
+|---|---|
+| Backup schedule and retention | |
+| RPO / RTO (from `domain/nfr.md`) | |
+| Restore rehearsal | Required before release; log in `operations/runbook.md` |
+
+## Release and rollback
+
+Versioning scheme · tagging (`vX.Y.Z`) · staging promotion · rollout strategy · automatic rollback trigger · manual rollback steps · migration compatibility rule (backward-compatible migrations; expand → migrate → contract). Detail: `operations/release_plan.md` §3.
+
+## Cost
+
+Estimated monthly running cost and alert threshold: [ ]

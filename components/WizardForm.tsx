@@ -1978,7 +1978,7 @@ export const WizardForm: React.FC<WizardFormProps> = ({
                 </h3>
               </div>
               <span className="text-[11px] font-body text-muted">
-                Choose which model engine synthesizes your 33-file System 2 .specs suite
+                Choose which model engine synthesizes your 61-file system2specs v2.0.0 .specs suite
               </span>
             </div>
 
@@ -2026,7 +2026,7 @@ export const WizardForm: React.FC<WizardFormProps> = ({
                className="btn btn--accent w-full justify-center disabled:opacity-50"
              >
                <Sparkles className="w-4 h-4 mr-1.5" />
-               <span>Generate 33-File Multi-Agent .specs Suite ({availableModels.find(m => m.id === selectedModelId)?.name || 'Gemini 2.5'})</span>
+               <span>Generate 61-File Multi-Agent .specs Suite ({availableModels.find(m => m.id === selectedModelId)?.name || 'Gemini 2.5'})</span>
              </button>
           </div>
         </div>

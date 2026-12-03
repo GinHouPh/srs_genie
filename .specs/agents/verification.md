@@ -1,73 +1,94 @@
 ---
 tier: agents
 role: verification-and-review-standard
-read: during Phase 4 and Phase 5
+read: during Phase 4 and Phase 5 of the lifecycle, and by every reviewer
 updated: YYYY-MM-DD
 ---
 
 # Evidence-Based Verification & Peer Review Standard
 
-> AI instruction: An agent must never mark a task `done` or `review` without providing deterministic proof of correctness.
-> Claims such as "implemented successfully" or "tests passed" without supporting command outputs and file lists are treated as unverified.
+> AI instruction: Never mark a task `review` or `done` without deterministic proof. Statements such as "implemented successfully" or "tests pass" without command output and file lists are treated as **unverified**.
+> Commands below are named, not hardcoded. Take each from `implementation/infrastructure.md` → "Project commands".
 
 ---
 
-## 1. Mandatory Completion Evidence Format
+## 1. Definition of Done (per task)
 
-Every completed task must produce this standardized markdown evidence block in its Pull Request description and in its session message log:
+A task is done only when **all** hold:
+- [ ] Tests listed in `Tests first` exist, were seen failing before the implementation, and now pass.
+- [ ] `lint`, `typecheck` and the full `test` command pass.
+- [ ] Coverage is not lower than before and meets `implementation/testing_strategy.md` targets.
+- [ ] Every mapped acceptance criterion and domain rule is verified (cited in evidence).
+- [ ] `specs.sh scope TASK-NNN` reports no out-of-scope files.
+- [ ] No contract changed without an approved change request.
+- [ ] No secrets, debug output or commented-out code left in production files.
+- [ ] Documentation affected by the task is updated (inside the task's scope).
+- [ ] The evidence file `.specs/state/completed/TASK-NNN.md` is complete.
+- [ ] A reviewer returned `APPROVED` or `APPROVED_WITH_CONCERNS` (when `Review required: yes`).
+
+## 2. Definition of Ready (before claiming)
+
+A task is ready only when it has: governing requirement IDs, `Spec refs`, `Tests first`, `Scope boundary`, `Verification target`, `Execution mode`, a `Budget`, and all dependencies done. `specs.sh check` flags tasks that are not ready.
+
+---
+
+## 3. Completion Evidence file
+
+Create `.specs/state/completed/TASK-NNN.md`:
 
 ```markdown
+---
+task: TASK-NNN
+session: {session_id}
+completed_at: {ISO UTC}
+pr: {link or branch}
+---
+
 ### Verification Evidence: TASK-NNN
-- **Executed By:** {session_id}
-- **Execution Date:** {ISO Timestamp}
-- **Files Created:**
-  - `path/to/created_file.ts`
-- **Files Modified (Within Scope):**
-  - `path/to/modified_file.ts`
-- **Files Modified Outside Scope:** NONE (Verified clean via git diff)
-- **Deterministic Test Results:**
-  - Command: `npm test path/to/test.ts`
-  - Output: `PASS (N tests, 100% assertions met, 0 failures)`
-  - Branch Coverage: `XX.X%` (Minimum target: 80% for services, 90% for utils)
-- **Invariant & Rule Verification:**
-  - `DR-001` (Rule Name): Verified via test case `file.test.ts#L45`
-  - `DR-002` (Rule Name): Verified via validation check `file.test.ts#L80`
-- **Acceptance Criteria Checklist:**
-  - [x] AC-1: [Exact condition verified]
-  - [x] AC-2: [Exact condition verified]
-- **Known Assumptions & Limitations:**
-  - [Any assumptions or "none"]
+- **Files created:** `path`, …
+- **Files modified (within scope):** `path`, …
+- **Files modified outside scope:** NONE (`specs.sh scope TASK-NNN` clean)
+- **Tests seen failing first:** `path::name`, … (commit {sha})
+- **Commands run:**
+  - `{lint command}` → {result}
+  - `{typecheck command}` → {result}
+  - `{test command}` → {N passed, 0 failed}; branch coverage {XX.X}%
+- **Rules & invariants:** `DR-001` verified by `file::test`; …
+- **Acceptance criteria:**
+  - [x] AC-1: {exact condition and where verified}
+- **Demo (integration tasks only):** {script, result, evidence link}
+- **Assumptions & limitations:** {list, or "none"}
+- **Spec impact:** none | change request CR-NNN
 ```
+
+The file's presence on `main` is what marks the task `done`.
 
 ---
 
-## 2. Peer Review Checklist (For Reviewer Agents)
+## 4. Peer review checklist (reviewer sessions)
 
-When an agent is requested to review another agent's completed work (`TASK-NNN` with status `review`):
+A reviewer never reviews its own work and never trusts the author's claims.
 
-### 1. Scope Boundary Verification
-- Run `git diff origin/main...agent/{claimant_session} --name-only`.
-- Confirm that **every single modified file** is explicitly listed in the task's `Scope boundary: INCLUDED` list.
-- If ANY unauthorized file is modified: **REJECT** immediately with `REVISION_REQUIRED`.
+1. **Scope:** `git diff origin/main...agent/{claimant} --name-only` and `specs.sh scope TASK-NNN`. Any file outside `INCLUDED` (and the implicit allowed paths) → `REVISION_REQUIRED`.
+2. **Independent execution:** check out the branch in your own worktree and run `lint`, `typecheck`, `test` yourself. Re-run the failing-first tests against the parent commit to confirm they failed.
+3. **Contracts:** routes, schemas and UI contracts match `contracts/*` exactly; domain rules are enforced in the service layer, not only in controllers.
+4. **Tests are honest:** no deleted, skipped or loosened tests; assertions test behavior, not implementation details; negative cases exist.
+5. **Security:** no secrets, no PII in logs, permission checks match `architecture/security_model.md`.
+6. **Traceability:** the evidence cites the right requirement IDs; the task's `Governs` is fully covered.
+7. **Quality:** no duplicated logic that belongs in an existing module; no new dependency without an approved proposal.
 
-### 2. Independent Test Execution
-- Check out the PR branch in an isolated reviewer worktree:
-  ```bash
-  git fetch origin agent/{claimant_session}
-  npm test
-  npm run lint
-  npx tsc --noEmit
-  ```
-- Do not trust the author agent's claims without running the tests yourself.
+### Outcomes
+| Result | Meaning |
+|---|---|
+| `APPROVED` | Meets all criteria; ready for the integrator to merge. |
+| `APPROVED_WITH_CONCERNS` | Non-blocking notes; merge, and log follow-ups in `state/known_issues.md`. |
+| `REVISION_REQUIRED` | Defects or scope violations; author fixes and re-requests review. |
+| `REJECTED` | Fundamental violation; task returns to `todo` and the claim is released. |
 
-### 3. Contract & Invariant Compliance
-- Verify that API routes and response bodies strictly match `contracts/api_contracts.md`.
-- Verify that all applicable domain rules (DR-NNN) from `domain/domain_rules.md` are enforced in service methods, not just controllers.
-- Verify that no hardcoded credentials, tokens, or `console.log` statements exist in production code.
+Post the result as `REVIEW_RESULT`. Limit: two `REVISION_REQUIRED` cycles per task; the third escalates to the architect or human.
 
-### 4. Review Outcome Logging
-Post the result in your session message stream:
-- `APPROVED`: Meets all criteria; ready to merge to `main`.
-- `APPROVED_WITH_CONCERNS`: Minor documentation or non-blocking comments noted; ready to merge.
-- `REVISION_REQUIRED`: Defects or scope violations found; implementer must address and re-request review.
-- `REJECTED`: Fundamental architectural violation; task returned to `todo`.
+---
+
+## 5. Verifier checks (slice, milestone and release level)
+
+The **verifier** role runs what a single task cannot: the slice demo against integrated `main`, end-to-end suites, load and accessibility checks from `domain/nfr.md`, security scans, migration forward/back tests. Results are stored as evidence files under `.specs/state/completed/` named `SLICE-NNN.md` / `MILESTONE-Mn.md` and referenced from the release scorecard (`operations/release_plan.md`).

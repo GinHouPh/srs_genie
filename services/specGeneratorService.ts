@@ -15,7 +15,7 @@ import { buildCanonicalSpecsSuite } from './specTemplates';
 import { enrichTaskWithMultiAgentScope } from './specTaskDecomposer';
 
 /**
- * Metadata table of all 33 canonical spec files in the System 2 Multi-Agent .specs hierarchy
+ * Metadata table of all canonical spec files in the system2specs v2.0.0 multi-agent hierarchy
  */
 export const SPEC_TIERS: {
   tier: string;
@@ -26,62 +26,75 @@ export const SPEC_TIERS: {
 }[] = [
   {
     tier: 'Root',
-    name: 'Universal Agent Directives',
+    name: 'Universal Agent Directives & CI',
     category: 'root',
-    description: 'Universal root manifest parsed by AI agents before touching any file',
+    description: 'Universal root manifests and CI validation parsed by AI agents before touching any file',
     files: [
-      { path: 'AGENTS.md', title: 'Universal Agent Directives & Manifest', desc: 'Core operating principles, fast bootstrap commands, and navigation index' }
+      { path: 'AGENTS.md', title: 'Universal Agent Directives & Manifest', desc: 'Mode detection, golden rules, and navigation index' },
+      { path: 'CLAUDE.md', title: 'Claude Code Adapter', desc: 'Claude Code worktree and session prefix instructions' },
+      { path: '.github/workflows/specs-check.yml', title: 'Specs CI Check Workflow', desc: 'Automated PR validation using specs.sh check & scope' }
     ]
   },
   {
     tier: 'Entry',
-    name: 'Navigation & Master Runbook',
+    name: 'Navigation & Changelog',
     category: 'entry',
-    description: 'Master navigation manifest and regeneration cascade rules',
+    description: 'Master navigation manifest, profile rules, regeneration cascades, and changelog',
     files: [
-      { path: '_index.md', title: 'Project Index & Multi-Agent Runbook', desc: 'Spec file map, regeneration rules, and multi-agent session protocol' }
+      { path: '_index.md', title: 'Project Index & Multi-Agent Runbook', desc: 'Spec file map, profiles, regeneration rules, and session protocol' },
+      { path: 'CHANGELOG.md', title: 'Specification Methodology Changelog', desc: 'Version history and migration notes for system2specs v2.0.0' }
     ]
   },
   {
     tier: 'Tier 0',
-    name: 'Foundation & Vision',
+    name: 'Foundation & Discovery',
     category: 'foundation',
-    description: 'Root source of truth: vision, boundary constraints, vocabulary',
+    description: 'Root source of truth: vision, vocabulary, assumptions, risks, research, and component catalog',
     files: [
-      { path: 'foundation/brief.md', title: 'Product Brief', desc: 'Scope, user roles, non-negotiables, success criteria' },
-      { path: 'foundation/glossary.md', title: 'Domain Glossary', desc: 'Canonical vocabulary and definitions' }
+      { path: 'foundation/brief.md', title: 'Product Brief', desc: 'Scope, user roles, profile, autonomy, budgets, and non-negotiables' },
+      { path: 'foundation/glossary.md', title: 'Domain Glossary', desc: 'Canonical vocabulary, forbidden synonyms, and entity mappings' },
+      { path: 'foundation/assumptions.md', title: 'Assumptions Ledger', desc: 'Tracked assumptions with confidence scores and validation phases' },
+      { path: 'foundation/risks.md', title: 'Risk Register', desc: 'Technical, delivery, and security risks with mitigations' },
+      { path: 'foundation/research.md', title: 'Discovery & Technical Research', desc: 'Stack shortlist, build-vs-adopt analysis, and domain findings' },
+      { path: 'foundation/component_catalog.md', title: 'Planning Component Catalog', desc: 'Profile-mapped planning components for Light/Standard/Deep' }
     ]
   },
   {
     tier: 'Tier 1',
     name: 'Domain & Business Logic',
     category: 'domain',
-    description: 'User stories, acceptance criteria, and invariant domain rules',
+    description: 'Capabilities, user stories, domain rules, NFRs, and workflows',
     files: [
-      { path: 'domain/user_stories.md', title: 'User Stories & Acceptance Criteria', desc: 'Gherkin scenarios and user permissions' },
-      { path: 'domain/domain_rules.md', title: 'Business Rules & Invariants', desc: 'Validation constraints and business logic' }
+      { path: 'domain/capabilities.md', title: 'Product Capabilities & MoSCoW', desc: 'Vision, measurable objectives, capability map, and non-goals' },
+      { path: 'domain/user_stories.md', title: 'User Stories & Acceptance Criteria', desc: 'Given/When/Then scenarios, negative cases, and capability links' },
+      { path: 'domain/domain_rules.md', title: 'Business Rules & Invariants', desc: 'HARD/SOFT validation constraints and calculation rules' },
+      { path: 'domain/nfr.md', title: 'Non-Functional Requirements', desc: 'Measurable latency, availability, scalability, and compliance targets' },
+      { path: 'domain/workflows.md', title: 'Domain Workflows & State Machines', desc: 'Entity state transitions, lifecycle flows, and error catalog' }
     ]
   },
   {
     tier: 'Tier 2',
     name: 'Architecture & System Design',
     category: 'architecture',
-    description: 'High-level component diagrams, data models, and RBAC security matrices',
+    description: 'High-level component diagrams, module ownership map, data models, and RBAC security matrices',
     files: [
-      { path: 'architecture/system_design.md', title: 'System Design & Components', desc: 'Layered architecture and data flow' },
-      { path: 'architecture/data_model.md', title: 'Canonical Data Model', desc: 'Entities, attributes, and relationship constraints' },
-      { path: 'architecture/security_model.md', title: 'Security & Auth Model', desc: 'Auth flow, RBAC matrix, and token policies' }
+      { path: 'architecture/system_design.md', title: 'System Design & Components', desc: 'Layered architecture, cross-cutting concerns, and external integrations' },
+      { path: 'architecture/module_map.md', title: 'Module Map & Owned Paths', desc: 'Module boundaries, allowed dependencies, and file ownership' },
+      { path: 'architecture/data_model.md', title: 'Canonical Data Model', desc: 'Entities, attributes, lifecycle, classification, and relationships' },
+      { path: 'architecture/security_model.md', title: 'Security & Auth Model', desc: 'Auth flow, RBAC matrix, threat model, secrets, and privacy' }
     ]
   },
   {
     tier: 'Tier 3',
     name: 'Contracts & Interfaces',
     category: 'contracts',
-    description: 'Machine-verifiable API endpoints, SQL schema, and UI component contracts',
+    description: 'Machine-verifiable API endpoints, SQL schema, UI contracts, design system, and user flows',
     files: [
-      { path: 'contracts/api_contracts.md', title: 'REST / GraphQL API Contracts', desc: 'Request/response payloads and error schemas' },
+      { path: 'contracts/api_contracts.md', title: 'API & Integration Contracts', desc: 'REST/GraphQL/CLI payloads, webhooks, and error schemas' },
       { path: 'contracts/database_schema.md', title: 'Database Schema & Migrations', desc: 'PostgreSQL/MySQL DDL, indexes, and triggers' },
-      { path: 'contracts/ui_contracts.md', title: 'UI Component & State Contracts', desc: 'Routes, props, state machines, and UX states' }
+      { path: 'contracts/ui_contracts.md', title: 'UI Component & State Contracts', desc: 'Routes, props, state machines, and UX states' },
+      { path: 'contracts/design_system.md', title: 'Design System Tokens', desc: 'Typography, color palette, spacing, and component primitives' },
+      { path: 'contracts/user_flows.md', title: 'End-to-End User Flows', desc: 'Step-by-step navigation and interaction journeys' }
     ]
   },
   {
@@ -92,8 +105,8 @@ export const SPEC_TIERS: {
     files: [
       { path: 'implementation/backend_guide.md', title: 'Backend Engineering Guide', desc: 'Folder structure, service patterns, and error handling' },
       { path: 'implementation/frontend_guide.md', title: 'Frontend Engineering Guide', desc: 'Component hierarchy, state stores, and styling' },
-      { path: 'implementation/infrastructure.md', title: 'Infrastructure & Deployment', desc: 'Docker, CI/CD, cloud environments, and env vars' },
-      { path: 'implementation/testing_strategy.md', title: 'QA & Testing Strategy', desc: 'Unit, integration, E2E, and coverage gates' },
+      { path: 'implementation/infrastructure.md', title: 'Infrastructure & Project Commands', desc: 'Project commands, Docker, CI/CD, observability, and env vars' },
+      { path: 'implementation/testing_strategy.md', title: 'QA & Testing Strategy', desc: 'Test pyramid, test data, non-functional tests, and coverage gates' },
       { path: 'implementation/coding_standards.md', title: 'Coding Standards & Style', desc: 'TypeScript rules, linting, and git conventions' }
     ]
   },
@@ -101,47 +114,76 @@ export const SPEC_TIERS: {
     tier: 'Tier 5',
     name: 'Execution & Tasks',
     category: 'execution',
-    description: 'Atomic tasks, dependency graph, and sprint roadmaps ready for AI agents',
+    description: 'Vertical-slice tasks, dependency graph, milestones, spikes, and sprint roadmaps',
     files: [
-      { path: 'execution/tasks.md', title: 'Master Canonical Task Backlog', desc: 'TASK-001..NNN with scope boundaries, capabilities, and verification targets' },
-      { path: 'execution/dependency_graph.md', title: 'Task Dependency Graph', desc: 'Mermaid DAG, parallel task groups, and critical path' },
-      { path: 'execution/sprint_plan.md', title: 'Sprint Roadmap (Multi-Agent)', desc: 'Multi-agent sprint allocations, worktree branches, and DoD' }
+      { path: 'execution/tasks.md', title: 'Master Canonical Task Backlog', desc: 'TASK-001..NNN with slice, lane, execution mode, tests first, and scope' },
+      { path: 'execution/dependency_graph.md', title: 'Task Dependency Graph', desc: 'Mermaid DAG, parallel lanes, and critical path' },
+      { path: 'execution/milestones.md', title: 'Milestones & Exit Criteria', desc: 'Delivery milestones, target dates, and verification gates' },
+      { path: 'execution/spikes.md', title: 'Technical Spikes', desc: 'Time-boxed experiments for high-risk architectural unknowns' },
+      { path: 'execution/sprint_plan.md', title: 'Sprint Roadmap (Multi-Agent)', desc: 'Multi-agent sprint allocations, lanes, and DoD' }
+    ]
+  },
+  {
+    tier: 'Operations',
+    name: 'Release, Runbook & Handoff',
+    category: 'operations',
+    description: 'Release procedures, operational runbooks, and maintenance handoff guides',
+    files: [
+      { path: 'operations/release_plan.md', title: 'Release & Rollback Plan', desc: 'Pre-release checklist, rollout strategy, and rollback triggers' },
+      { path: 'operations/runbook.md', title: 'Operations Runbook', desc: 'Monitoring, incident response, backup, and recovery procedures' },
+      { path: 'operations/handoff.md', title: 'Project Handoff Guide', desc: 'Ownership transfer, credentials checklist, and maintenance cadence' }
     ]
   },
   {
     tier: 'Coordination',
     name: 'Multi-Agent Collaboration',
     category: 'coordination',
-    description: 'Autonomous collaboration rules, atomic task leases, and session registration',
+    description: 'Git-native atomic claims (claim/TASK-NNN), derived task board, and per-session state',
     files: [
-      { path: 'coordination/protocol.md', title: 'Multi-Agent Coordination Protocol', desc: 'Worktree isolation, atomic push claiming, leases, and boundary rules' },
-      { path: 'coordination/task_board.md', title: 'Live Task Board & Active Leases', desc: 'Real-time task claiming, lease expiration tracking, and task manifests' },
-      { path: 'coordination/agent_registry.md', title: 'Agent Session Registry', desc: 'Session ledger, platform identity tracking, and heartbeat monitoring' }
+      { path: 'coordination/protocol.md', title: 'Multi-Agent Coordination Protocol', desc: 'Worktree isolation, atomic claim branches, leases, and merge authority' },
+      { path: 'coordination/task_board.md', title: 'Live Task Board Snapshot', desc: 'Generated view of task claims, leases, and completion state' },
+      { path: 'coordination/agent_registry.md', title: 'Agent Session Registry Index', desc: 'Index of per-session files in coordination/sessions/' }
     ]
   },
   {
     tier: 'Agents',
-    name: 'Autonomous Agent Runbooks',
+    name: 'Planning & Execution Runbooks',
     category: 'agents',
-    description: 'Standardized operational procedures and recovery algorithms for AI coding agents',
+    description: 'Plan mode pipeline (P0–P7), human gates (G1–G4), and Build mode execution runbooks',
     files: [
-      { path: 'agents/onboarding.md', title: 'Agent Onboarding Runbook', desc: '5-step bootstrap checklist, worktree setup, and session registration' },
+      { path: 'agents/planning_pipeline.md', title: 'Planning Pipeline (P0–P7)', desc: 'End-to-end Plan mode workflow from triage to baseline/v1' },
+      { path: 'agents/plan_validation.md', title: 'Plan Validation & Ambiguity Linter', desc: 'Phase critic checklists and requirement ambiguity checks' },
+      { path: 'agents/human_gates.md', title: 'Human Gates (G1–G4) & Autonomy', desc: 'Gate approval protocol, A1–A3 autonomy levels, and question format' },
+      { path: 'agents/roles.md', title: 'Agent Roles & Authority', desc: 'Orchestrator, builder, reviewer, and integrator responsibilities' },
+      { path: 'agents/onboarding.md', title: 'Agent Onboarding Runbook', desc: '5-step bootstrap checklist, worktree setup, and session file creation' },
       { path: 'agents/lifecycle.md', title: '6-Phase Agent Session Lifecycle', desc: 'Bootstrap, claiming, bounded coding, verification, and completion' },
-      { path: 'agents/task_execution.md', title: 'Bounded Task Execution Guide', desc: 'Scope boundary rules (INCLUDED/EXCLUDED) and coding patterns' },
-      { path: 'agents/communication.md', title: 'Cross-Agent Communication Standard', desc: 'Standardized event schemas and append-only message stream rules' },
-      { path: 'agents/verification.md', title: 'Evidence-Based Verification Standard', desc: 'Mandatory completion evidence, test logs, and peer review gates' },
+      { path: 'agents/task_execution.md', title: 'Bounded Task Execution Guide', desc: 'Scope boundary rules (INCLUDED/EXCLUDED) and tests-first coding' },
+      { path: 'agents/communication.md', title: 'Cross-Agent Communication Standard', desc: 'Standardized event schemas and per-session message streams' },
+      { path: 'agents/verification.md', title: 'Evidence-Based Verification Standard', desc: 'Completion evidence files in state/completed/ and peer review gates' },
       { path: 'agents/conflict_resolution.md', title: 'Conflict Resolution & Recovery Guide', desc: 'Handling claim collisions, stale lease reclaims, and merge conflicts' }
     ]
   },
   {
     tier: 'State',
-    name: 'Dynamic Agent State',
+    name: 'Dynamic Agent State & Governance',
     category: 'state',
-    description: 'Session state, append-only architecture decision records, and known debt',
+    description: 'Project phase ledger, ADRs, change requests, traceability, learning log, and known issues',
     files: [
-      { path: 'state/current_state.md', title: 'Multi-Session Handoff Ledger', desc: 'Live build status, active workstreams, and immediate next actions' },
-      { path: 'state/decisions_log.md', title: 'Architecture Decision Records (ADR)', desc: 'Historical architectural rationale with session attribution' },
+      { path: 'state/current_state.md', title: 'Project State & Phase Ledger', desc: 'Current mode (planning/building/releasing), active milestone, and gates' },
+      { path: 'state/decisions_log.md', title: 'Architecture Decision Records (ADR)', desc: 'Historical architectural rationale, reversibility, and revisit triggers' },
+      { path: 'state/change_requests.md', title: 'Spec & Contract Change Requests', desc: 'Formal change proposals before modifying approved contracts' },
+      { path: 'state/traceability.md', title: 'Requirements Traceability Matrix', desc: 'End-to-end mapping from goals to capabilities, stories, and tasks' },
+      { path: 'state/learning_log.md', title: 'Engineering Learning Log', desc: 'Retrospectives, gotchas, and recurring pattern improvements' },
       { path: 'state/known_issues.md', title: 'Known Issues & Tech Debt', desc: 'Workarounds, deferred items, and bug backlog' }
+    ]
+  },
+  {
+    tier: 'Tools',
+    name: 'Repository Coordination CLI',
+    category: 'tools',
+    description: 'Zero-dependency bash helper for checking specs, claiming tasks, and verifying scope',
+    files: [
+      { path: 'tools/specs.sh', title: 'specs.sh Coordination Helper', desc: 'CLI for check, status, next, claim, renew, release, scope, and messages' }
     ]
   }
 ];
@@ -933,7 +975,7 @@ ${dynamicTasks.map(t => `### ${t.id}: ${t.title}\n- **Complexity:** ${t.complexi
 }
 
 /**
- * Step 2: Compiles the full 22-file .specs suite derived from the Master Plan Draft
+ * Step 2: Compiles the full system2specs v2.0.0 .specs suite derived from the Master Plan Draft
  */
 export function synthesizeSpecsSuite(
   input: ProjectInput,
@@ -1051,8 +1093,8 @@ export async function downloadSpecsZip(
   if (!root) throw new Error('Failed to create zip folder');
 
   for (const [filePath, content] of Object.entries(specs)) {
-    if (filePath === 'AGENTS.md') {
-      zip.file('AGENTS.md', content);
+    if (filePath === 'AGENTS.md' || filePath === 'CLAUDE.md' || filePath.startsWith('.github/')) {
+      zip.file(filePath, content);
     } else {
       root.file(filePath, content);
     }
@@ -1073,86 +1115,42 @@ export async function downloadSpecsZip(
     }
   }
 
-  // Generate and include IDE agent rules
+  // Generate and include IDE agent rules (keep CLAUDE.md from specs if already present)
   const ideRules = generateIdeRules(projectName);
   zip.file('.cursorrules', ideRules.cursorRules);
-  zip.file('CLAUDE.md', ideRules.claudeMd);
+  if (!specs['CLAUDE.md']) {
+    zip.file('CLAUDE.md', ideRules.claudeMd);
+  }
   zip.file('.windsurfrules', ideRules.windsurfRules);
   zip.file('.agentrules', ideRules.agentRules);
 
-  // Also include a root README.md for the developer
-  zip.file('README_FOR_AI_AGENTS.md', `# ${projectName} - Autonomous Multi-Agent Specification Suite
+  // Also include a root README_FOR_AI_AGENTS.md for the developer
+  zip.file('README_FOR_AI_AGENTS.md', `# ${projectName} - Autonomous Multi-Agent Specification Suite (system2specs v2.0.0)
 
-This repository contains a full **AGENTS.md** manifest, **.specs/** multi-agent specification directory, and **strategic_plans/** suite generated by **SRS Genie™**.
+This repository contains a full **AGENTS.md** manifest, **CLAUDE.md** adapter, **.github/workflows/specs-check.yml** CI check, **.specs/** multi-agent specification directory, and **strategic_plans/** suite generated by **SRS Genie™**.
 
 ## Repository Structure
-- \`AGENTS.md\`: Root universal manifest and operational directives for all AI coding agents.
-- \`.specs/\`: 32 canonical specification and coordination files structured across 8 tiers:
-  - **Entry:** \`_index.md\` (Project Index & Master Multi-Agent Runbook)
-  - **Tier 0 (Foundation):** \`brief.md\`, \`glossary.md\`
-  - **Tier 1 (Domain):** \`user_stories.md\`, \`domain_rules.md\`
-  - **Tier 2 (Architecture):** \`system_design.md\`, \`data_model.md\`, \`security_model.md\`
-  - **Tier 3 (Contracts):** \`api_contracts.md\`, \`database_schema.md\`, \`ui_contracts.md\`
+- \`AGENTS.md\` & \`CLAUDE.md\`: Root universal manifests and operational directives for all AI coding agents.
+- \`.github/workflows/specs-check.yml\`: Automated PR validation running \`bash .specs/tools/specs.sh check\` and \`scope\`.
+- \`.specs/\`: Canonical specification, planning, operations, and coordination files:
+  - **Entry:** \`_index.md\`, \`CHANGELOG.md\`
+  - **Tier 0 (Foundation):** \`brief.md\`, \`glossary.md\`, \`assumptions.md\`, \`risks.md\`, \`research.md\`, \`component_catalog.md\`
+  - **Tier 1 (Domain):** \`capabilities.md\`, \`user_stories.md\`, \`domain_rules.md\`, \`nfr.md\`, \`workflows.md\`
+  - **Tier 2 (Architecture):** \`system_design.md\`, \`module_map.md\`, \`data_model.md\`, \`security_model.md\`
+  - **Tier 3 (Contracts):** \`api_contracts.md\`, \`database_schema.md\`, \`ui_contracts.md\`, \`design_system.md\`, \`user_flows.md\`
   - **Tier 4 (Implementation):** \`backend_guide.md\`, \`frontend_guide.md\`, \`infrastructure.md\`, \`testing_strategy.md\`, \`coding_standards.md\`
-  - **Tier 5 (Execution):** \`tasks.md\` (WBS atomic task backlog), \`dependency_graph.md\`, \`sprint_plan.md\`
-  - **Coordination:** \`protocol.md\` (Leases, worktrees, claims), \`task_board.md\` (Live board), \`agent_registry.md\`, \`messages/\`
-  - **Agents Runbooks:** \`onboarding.md\`, \`lifecycle.md\`, \`task_execution.md\`, \`communication.md\`, \`verification.md\`, \`conflict_resolution.md\`
-  - **State:** \`current_state.md\`, \`decisions_log.md\` (ADR-001..ADR-005), \`known_issues.md\`
-- \`strategic_plans/\`: 9 specialized strategic planning documents:
-  1. \`project_plan.md\` - Software Development Project Plan (Senior Technical Project Director)
-  2. \`PRD.md\` - Product Requirements Document (Senior Product Manager)
-  3. \`designs.md\` - Design System Documentation (Design System Architect)
-  4. \`architecture.md\` - Software Architecture Document (SAD) (Senior Software Architect)
-  5. \`tech_spec.md\` - Technical Specification Document (TSD) (Lead Technical Specification Analyst)
-  6. \`roadmap_resourceplan.md\` - Project Roadmap & Resource Allocation (Delivery Strategist & Release Planner)
-  7. \`risk_management.md\` - Enterprise Risk Management Plan (Senior Risk Management Architect)
-  8. \`qa.md\` - Quality Assurance & Software Test Plan (Senior QA Manager & Test Architect)
-  9. \`deployment_releaseplan.md\` - Deployment, Release & Ops Plan (Senior Release & DevOps Architect)
-- **AI Agent IDE Rules Included:**
-  - \`.cursorrules\` (Cursor IDE)
-  - \`CLAUDE.md\` (Claude Code / Anthropic CLI)
-  - \`.windsurfrules\` (Windsurf Cascade)
-  - \`.agentrules\` (Antigravity & Universal Autonomous Agents)
+  - **Tier 5 (Execution):** \`tasks.md\`, \`dependency_graph.md\`, \`milestones.md\`, \`spikes.md\`, \`sprint_plan.md\`
+  - **Operations:** \`release_plan.md\`, \`runbook.md\`, \`handoff.md\`
+  - **Coordination:** \`protocol.md\`, \`task_board.md\`, \`agent_registry.md\`, \`sessions/\`, \`messages/\`
+  - **Agents Runbooks:** \`planning_pipeline.md\`, \`plan_validation.md\`, \`human_gates.md\`, \`roles.md\`, \`onboarding.md\`, \`lifecycle.md\`, \`task_execution.md\`, \`communication.md\`, \`verification.md\`, \`conflict_resolution.md\`
+  - **State:** \`current_state.md\`, \`decisions_log.md\`, \`change_requests.md\`, \`traceability.md\`, \`learning_log.md\`, \`known_issues.md\`, \`completed/\`
+  - **Tools:** \`tools/specs.sh\` (zero-dependency bash helper for \`check\`, \`status\`, \`next\`, \`claim\`, \`renew\`, \`release\`, \`scope\`, \`messages\`)
+- \`strategic_plans/\`: 9 specialized strategic planning documents generated by micro-agents.
 
 ## How to use with your AI Agent:
-1. **Cursor IDE:** Point Cursor to \`AGENTS.md\` or configure your Cursor MCP settings.
-2. **Claude Code / Desktop:** Add the MCP server configuration provided in the SRS Genie MCP Hub.
-3. **Windsurf / Antigravity:** Instruct the agent:
-   > "Read \`AGENTS.md\` and \`.specs/_index.md\` first, followed by \`.specs/coordination/protocol.md\` and \`.specs/state/current_state.md\`. Work through unblocked tasks on \`.specs/coordination/task_board.md\`."
-`);
-  zip.file('.cursorrules', ideRules.cursorRules);
-  zip.file('CLAUDE.md', ideRules.claudeMd);
-  zip.file('.windsurfrules', ideRules.windsurfRules);
-  zip.file('.agentrules', ideRules.agentRules);
-
-  // Also include a root README.md for the developer
-  zip.file('README_FOR_AI_AGENTS.md', `# ${projectName} - Agent-Executable Specification & Planning Suite
-
-This repository contains a full **.specs/** directory and **strategic_plans/** directory generated by **SRS Genie**.
-
-## Repository Structure
-- \`.specs/\`: 22 agent-executable specification files structured across 4 canonical tiers (Foundation, Design, Implementation, Verification & Tasks).
-- \`strategic_plans/\`: 9 specialized strategic planning documents generated by autonomous micro-agents:
-  1. \`project_plan.md\` - Software Development Project Plan (Senior Technical Project Director)
-  2. \`PRD.md\` - Product Requirements Document (Senior Product Manager)
-  3. \`designs.md\` - Design System Documentation (Design System Architect)
-  4. \`architecture.md\` - Software Architecture Document (SAD) (Senior Software Architect)
-  5. \`tech_spec.md\` - Technical Specification Document (TSD) (Lead Technical Specification Analyst)
-  6. \`roadmap_resourceplan.md\` - Project Roadmap & Resource Allocation (Delivery Strategist & Release Planner)
-  7. \`risk_management.md\` - Enterprise Risk Management Plan (Senior Risk Management Architect)
-  8. \`qa.md\` - Quality Assurance & Software Test Plan (Senior QA Manager & Test Architect)
-  9. \`deployment_releaseplan.md\` - Deployment, Release & Ops Plan (Senior Release & DevOps Architect)
-- **AI Agent IDE Rules Included:**
-  - \`.cursorrules\` (Cursor IDE)
-  - \`CLAUDE.md\` (Claude Code / Anthropic CLI)
-  - \`.windsurfrules\` (Windsurf Cascade)
-  - \`.agentrules\` (Antigravity & General Autonomous Agents)
-
-## How to use with your AI Agent:
-1. **Cursor IDE:** Point Cursor to \`.specs/_index.md\` or configure your Cursor MCP settings.
-2. **Claude Code / Desktop:** Add the MCP server configuration provided in the SRS Genie MCP Hub.
-3. **Windsurf / Antigravity:** Instruct the agent:
-   > "Read \`.specs/_index.md\` first, followed by \`.specs/state/current_state.md\`. Work through unblocked tasks in \`.specs/execution/tasks.md\`."
+1. **Cursor / Windsurf / Codex / Gemini CLI / Copilot:** Point the agent to \`AGENTS.md\` at the repository root.
+2. **Claude Code:** Uses \`CLAUDE.md\` (which imports \`@AGENTS.md\`) and isolated git worktrees (\`.specs/agents/onboarding.md\`).
+3. **CLI Validation:** Run \`bash .specs/tools/specs.sh check\` and \`bash .specs/tools/specs.sh status\`.
 `);
 
   const blob = await zip.generateAsync({ type: 'blob' });

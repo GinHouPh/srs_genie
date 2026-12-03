@@ -179,7 +179,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
 
         <div className="stat">
-          <span className="stat__value text-accent">33</span>
+          <span className="stat__value text-accent">61</span>
           <span className="stat__label">Files In .Specs Suite</span>
         </div>
 
@@ -205,7 +205,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               System 2 .specs Suite
             </h3>
             <p className="font-body text-xs text-muted leading-relaxed">
-              Produces 33 atomic specification documents covering Foundation, Domain, Architecture, Contracts, Implementation, Coordination, and Agent Runbooks.
+              Produces 61 atomic specification documents covering Foundation, Domain, Architecture, Contracts, Implementation, Operations, Coordination, and Agent Runbooks.
             </p>
           </div>
           <div className="mt-4 pt-4 border-t border-line flex items-center text-xs font-display uppercase tracking-[0.16em] text-accent">
@@ -282,7 +282,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 {user?.plan || 'Pro'} Tier
               </h3>
               <p className="font-body text-xs text-muted leading-relaxed">
-                Full access to 33-file .specs downloads, high-speed Gemini synthesis, and MCP gateway integration.
+                Full access to 61-file .specs downloads, high-speed Gemini synthesis, and MCP gateway integration.
               </p>
             </div>
             <div className="mt-4 pt-4 border-t border-line flex items-center text-xs font-display uppercase tracking-[0.16em] text-accent">
@@ -573,7 +573,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               Delete Specification?
             </h3>
             <p className="font-body text-xs text-muted mb-6">
-              Are you sure? All 33 generated .specs files and AI agent tasks will be permanently removed.
+              Are you sure? All 61 generated .specs files and AI agent tasks will be permanently removed.
             </p>
 
             <div className="flex justify-end gap-3">

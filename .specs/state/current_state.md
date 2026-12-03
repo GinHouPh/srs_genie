@@ -1,68 +1,59 @@
 ---
-role: multi-session-handoff-ledger
+role: project-state-and-handoff-ledger
 read: start of EVERY session (immediately after _index.md)
-write: end of EVERY session
+write: only at phase changes, milestone changes, and by the integrator at merge time
 owner: AI writes · human reviews
-format: append-and-prune multi-session ledger
+format: short, pruned, no per-session blocks
 updated: YYYY-MM-DD HH:MM UTC
 ---
 
-# Current State & Multi-Session Runtime Ledger
+# Current State
 
-> AI instruction: Read this at the start of every session before reading any spec.
-> Write to this at the END of every session.
-> Do NOT overwrite other agents' active session workstreams. Update your own session block.
-
----
-
-## ⚡ Quick Context (Read First)
-
-**Active Milestone:** Sprint 1 — MVP Foundation  
-**Trunk Status:** `main` branch passing all lint and test gates  
-**Active Workstreams:** No active external claims; all Sprint 1 tasks currently available  
-**Next Recommended Action:** Claim `TASK-001` (Initialize project repository) on `.specs/coordination/task_board.md`  
+> AI instruction: Read this at the start of every session. It answers four questions: what phase is the project in, what is the active milestone, what is blocked, and what should happen next.
+>
+> **Do not write per-session progress here.** Session progress belongs in your own message stream and session file (`coordination/messages/`, `coordination/sessions/`). Editing one shared ledger from many agents causes merge conflicts. This file changes rarely.
 
 ---
 
-## Active Session Workstreams
+## Quick Context
 
-<!-- Agents add and update their active session blocks here. Prune once merged to main. -->
+**Phase:** `planning`  <!-- planning | building | releasing | maintaining -->
+**Planning stage:** P0 — Triage & intake  <!-- P0..P7; only meaningful while Phase = planning -->
+**Project profile:** `—`  <!-- Light | Standard | Deep, set in P0, see foundation/brief.md -->
+**Autonomy level:** `A2`  <!-- A1 guided | A2 gated (default) | A3 autonomous; see agents/human_gates.md -->
+**Active milestone:** `—`  <!-- see execution/milestones.md -->
+**Baseline:** none  <!-- latest git tag baseline/vN, set at Gate G3 -->
+**Trunk status:** `main` passing all lint and test gates
+**Next recommended action:** Run Plan mode from P0 (`agents/planning_pipeline.md`) once the project goal is stated.
 
-*(No active sessions currently running. Ready for agent onboarding.)*
+---
+
+## Open Gates & Pending Decisions
+
+<!-- One line per item. Remove when decided. Format: G# | question | recommended default | asked at -->
+*(none)*
 
 ---
 
 ## Persistent State
 
-### What's Working (Confirmed)
-- Specification architecture reengineered for cross-platform multi-agent collaboration (Tiers 0–5 + coordination + agents + state).
-- Repository universal entry point established at `AGENTS.md`.
+### What's working (confirmed)
+- *(nothing confirmed yet)*
 
-### What's Broken or Incomplete
-- Source code implementation not yet begun (all Phase 0 tasks in `todo` status).
-- Tracked issues: None currently open (see `state/known_issues.md`).
+### What's broken or incomplete
+- Source code not started. See `state/known_issues.md`.
 
-### Active Constraints
-- Git worktree isolation is mandatory for all parallel agent sessions.
-- Zero out-of-scope modifications allowed during task execution.
-
----
-
-## Pending Cross-Agent Decisions & Proposals
-
-<!-- Cross-agent proposals awaiting stakeholder or peer review. -->
-*(None pending).*
+### Active constraints
+- Git worktree isolation is mandatory for parallel sessions.
+- Zero out-of-scope modifications during task execution.
+- Contracts change only through `state/change_requests.md`.
 
 ---
 
-## Session Start Checklist (AI Self-Check)
+## Session Start Checklist
 
-Before starting any work this session:
-- [ ] Read `AGENTS.md` and `_index.md` — understand project rules and spec map.
-- [ ] Read this file — understand active sessions and persistent state.
-- [ ] Execute `agents/onboarding.md` — create worktree and register in `coordination/agent_registry.md`.
-- [ ] Select an unblocked task from `coordination/task_board.md`.
-- [ ] Secure task lease via atomic push before editing code.
-- [ ] Implement strictly within `Scope boundary: INCLUDED` files.
-- [ ] Execute tests and compile completion evidence per `agents/verification.md`.
-- [ ] Post completion message and submit PR.
+- [ ] Read `AGENTS.md` and `_index.md`.
+- [ ] Read this file; note the Phase and which mode you are in.
+- [ ] **Plan mode:** follow `agents/planning_pipeline.md` from the current planning stage.
+- [ ] **Build mode:** run `agents/onboarding.md` (worktree, session file, message stream), then claim a task with `specs.sh next` / `specs.sh claim`.
+- [ ] Implement only within the task's `INCLUDED` scope; verify; write the evidence file; open the PR.

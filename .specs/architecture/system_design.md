@@ -103,3 +103,54 @@ updated: YYYY-MM-DD
 | Service | Used for | Failure behavior |
 |---------|---------|-----------------|
 | [Service name] | [Purpose] | [e.g. Fail open — log and continue / Fail closed — block action] |
+
+---
+
+## Options considered (required at G2)
+
+For each major decision (style, data store, hosting, auth approach, integration approach) list 2–3 options with trade-offs and the choice; record each as an ADR (`state/decisions_log.md`) including **reversibility**. Mark costly or irreversible choices — the human decides those at Gate G2.
+
+| Decision | Options | Chosen | ADR | Reversibility |
+|---|---|---|---|---|
+| | | | | |
+
+## Technology stack (proposed, then approved at G2)
+
+| Layer | Choice | Version policy | Why |
+|---|---|---|---|
+| | | | |
+
+## Cross-cutting design
+
+| Concern | Approach |
+|---|---|
+| Configuration and secrets | |
+| Error handling and resilience (retries, timeouts, idempotency) | |
+| Logging, metrics, tracing | per `implementation/infrastructure.md` |
+| Caching | |
+| Concurrency and transactions | |
+| Internationalization and time zones | |
+| Feature flags | |
+| Audit trail | |
+
+## Integrations
+
+| System | Direction | Protocol | Auth | Failure mode and fallback | Contract |
+|---|---|---|---|---|---|
+| | | | | | `contracts/api_contracts.md` → Integrations |
+
+## Events and messaging (if any)
+
+Event catalog, producers/consumers, delivery guarantee, ordering, dead-letter handling.
+
+## Services and platforms (Deep, if applicable)
+
+Service boundaries, deployment topology, tenancy model, mobile/desktop/embedded platform notes, offline and sync strategy.
+
+## AI / ML and agent components (if the product has them)
+
+Model selection and routing, prompt and evaluation strategy, guardrails, cost and latency budget, data used, human-in-the-loop points, fallback when the model is unavailable.
+
+## Quality attribute check
+
+Map each `must` NFR in `domain/nfr.md` to the design element that satisfies it, and to the test that proves it.

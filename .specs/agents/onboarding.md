@@ -1,82 +1,61 @@
 ---
 tier: agents
 role: agent-onboarding-runbook
-read: first action of any new agent joining the repository
+read: first action of any new agent session (Build mode); Plan mode sessions use steps 1–4
 updated: YYYY-MM-DD
 ---
 
 # Agent Onboarding Runbook
 
-> AI instruction: Follow this exact 5-step checklist whenever you start a new session or join this project repository.
-> Do not begin inspecting code or editing files until Step 5 is completed.
+> AI instruction: Follow this checklist whenever you start a session. Do not inspect or edit code until Step 5 is done.
 
 ---
 
-## Step 1: Establish Your Session Identity
-Generate your unique `session_id` using the platform prefix and UTC timestamp:
+## Step 1: Establish your session identity and role
+
 ```text
-{platform_prefix}-{YYYYMMDD}-{HHMMSS}
+{platform_prefix}-{YYYYMMDD}-{HHMMSS}        e.g. cc-20261201-090500
 ```
-*Platform Prefixes:*
-`cx` (Codex), `cc` (Claude Code), `cr` (Cursor), `ws` (Windsurf), `gm` (Gemini CLI), `cp` (Copilot), `ag` (Antigravity), `xx` (Other).
+Prefixes: `cx` Codex · `cc` Claude Code · `cr` Cursor · `ws` Windsurf · `gm` Gemini CLI · `cp` Copilot · `ag` Antigravity · `xx` other.
+Pick one role from `agents/roles.md`. If the user did not assign one, you are a `builder` in Build mode or the `orchestrator` in Plan mode.
 
-*Example:* `cc-20261123-143022`
+## Step 2: Create your isolated worktree
 
----
-
-## Step 2: Create Your Isolated Git Worktree
-Never work directly in the root repository directory or on the `main` branch.
-Run the following shell commands:
+Never work in the root checkout or on `main`.
 ```bash
-# Fetch latest repository state
 git fetch origin main
-
-# Create a clean worktree on a new branch named after your session
 git worktree add -b agent/{session_id} ../wt-{session_id} origin/main
-
-# Change directory into your worktree
 cd ../wt-{session_id}
-
-# Install dependencies offline/cached
-npm ci --prefer-offline
 ```
+Then run the **install** command from `implementation/infrastructure.md` → "Project commands". If that section is still a template, you are in Plan mode; skip installing.
 
----
+## Step 3: Register your session
 
-## Step 3: Register in the Agent Session Registry
-Open `.specs/coordination/agent_registry.md` and append your session entry to the **Active & Historical Sessions** table:
-```markdown
-| `{session_id}` | {Platform Name} | {Role/Specialization} | `agent/{session_id}` | active | {UTC Start Time} | {UTC Start Time} | — |
-```
+Create `.specs/coordination/sessions/{session_id}.md` using the format in `coordination/agent_registry.md`. Commit and push to `agent/{session_id}`. Do not edit any shared table.
 
----
+## Step 4: Open your message stream
 
-## Step 4: Initialize Your Message Stream
-Create a dedicated append-only message file at:
-```text
-.specs/coordination/messages/{session_id}.messages.md
-```
-Add the header block and emit your initial `SESSION_STARTED` message:
+Create `.specs/coordination/messages/{session_id}.messages.md`:
 ```markdown
 # Session Message Log: {session_id}
-- **Platform:** {Platform Name}
-- **Agent Role:** {Role}
-- **Started At:** {UTC Start Time}
+- **Platform:** {name}
+- **Role:** {role}
+- **Started at:** {UTC}
 
 ---
 
 ## MSG-001: SESSION_STARTED
-- **Timestamp:** {UTC Start Time}
+- **Timestamp:** {UTC}
 - **Task:** none
 - **Priority:** info
 - **Payload:**
-  Agent session initialized on branch `agent/{session_id}`. Read `_index.md` and `protocol.md`. Ready to evaluate tasks.
+  Role {role}. Branch `agent/{session_id}`. Read `_index.md`, `protocol.md`, `current_state.md`.
 ```
 
----
+## Step 5: Acquire context
 
-## Step 5: Acquire Context & Scan Active Work
-1. Read `.specs/state/current_state.md` to see currently active sessions and milestones.
-2. Read `.specs/coordination/task_board.md` to see claimed vs unblocked tasks.
-3. Review recent files in `.specs/coordination/messages/` for any pending proposals or blocker announcements.
-4. Proceed to `.specs/agents/lifecycle.md` Phase 2 (Task Claiming).
+1. Read `.specs/state/current_state.md`: phase, active milestone, open gates.
+2. Read `.specs/state/decisions_log.md` (scan) and `.specs/state/known_issues.md` for your area.
+3. Run `bash .specs/tools/specs.sh messages` and read any `action-required` or `urgent` message that mentions your area.
+4. **Plan mode:** continue at `agents/planning_pipeline.md`.
+   **Build mode:** run `bash .specs/tools/specs.sh next`, choose a task matching your capabilities, then continue at `agents/lifecycle.md` Phase 2.

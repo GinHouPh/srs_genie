@@ -99,3 +99,19 @@ Indexes:
 | text | text | text | text | Unbounded — use sparingly |
 | money | numeric(12,2) | decimal(12,2) | real | Never float for currency |
 | enum | varchar + CHECK | enum | text + CHECK | Define allowed values in glossary.md |
+
+---
+
+## Lifecycle and classification
+
+| Entity | Sensitivity (public / internal / personal / restricted) | Retention | Deletion / anonymization | Audit required? |
+|---|---|---|---|---|
+| | | | | |
+
+## Additional stores (if any)
+
+Cache, search index, object storage, queues, analytics store: what data, source of truth, consistency expectation, rebuild procedure.
+
+## Migration and seed data
+
+Initial seed data, reference data ownership, migration compatibility rule (expand → migrate → contract), and rollback expectations.

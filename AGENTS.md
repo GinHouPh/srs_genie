@@ -1,34 +1,39 @@
-# AGENTS.md — Autonomous Agent Directives & Universal Manifest
+# AGENTS.md — Universal Agent Entry Point
 
-> **Mandatory Reading for All AI Agents:**  
-> This repository operates under a cross-platform, multi-agent engineering specification system.
-> Before taking any action, inspecting code, or making edits, you MUST read and follow the master navigation index at `.specs/_index.md` and the coordination protocol at `.specs/coordination/protocol.md`.
+This repository is driven by the **system2specs** methodology: a tiered specification set in `.specs/` plus a git-based multi-agent coordination protocol. Any coding agent (Codex, Claude Code, Cursor, Windsurf, Gemini CLI, Copilot, Antigravity, custom) follows the same rules.
 
----
+## Read in this order
 
-## 1. Core Operating Principles
-1. **Never Infer Unstated Requirements:** Authoritative truth flows strictly from `.specs/foundation/brief.md` and downstream tier specifications.
-2. **Never Write Without a Confirmed Lease:** You must claim an unblocked task on `.specs/coordination/task_board.md` and announce it in your session stream before modifying any file.
-3. **Respect File Scope Boundaries:** Only touch files explicitly declared under your task's `Scope boundary: INCLUDED` list. Modifying files outside your boundary is a critical protocol violation.
-4. **Isolate Concurrent Work:** Always work inside an independent Git worktree (`agent/{session_id}`). Never edit directly on the shared `main` trunk.
-5. **Evidence-Based Completion:** Never mark a task `done` without providing reproducible test commands, test logs, and acceptance verification in your completion report.
+1. This file.
+2. `.specs/_index.md` — file map, profiles, regeneration rules. Parse the whole file table before opening anything else.
+3. `.specs/state/current_state.md` — which phase the project is in, what is active.
+4. The runbook for your mode (below).
 
----
+## Which mode am I in?
 
-## 2. Fast Bootstrap Commands
-- **Install Dependencies:** `npm install` (Use clean install: `npm ci --prefer-offline`)
-- **Lint & Static Typecheck:** `npm run lint` && `npx tsc --noEmit`
-- **Unit & Integration Tests:** `npm test`
-- **Build Production Bundle:** `npm run build`
-- **Local Sandbox Server:** `npm run dev`
+| Condition | Mode | Runbook |
+|---|---|---|
+| No git tag `baseline/*` exists, or `current_state.md` says `Phase: planning` | **Plan mode** — turn the goal into approved specs and tasks | `.specs/agents/planning_pipeline.md` |
+| A `baseline/*` tag exists and `current_state.md` says `Phase: building` | **Build mode** — claim a task and implement it | `.specs/agents/onboarding.md` then `.specs/agents/lifecycle.md` |
+| `current_state.md` says `Phase: releasing` or `Phase: maintaining` | **Release / maintain mode** | `.specs/operations/release_plan.md` · `.specs/state/change_requests.md` |
 
----
+If the user has just given you a project goal and `.specs/foundation/brief.md` is still a template, you are in **Plan mode**: start at Phase P0 of the planning pipeline in your first reply.
 
-## 3. Specification Navigation Index
-- **Master Index & Cascade Rules:** `.specs/_index.md`
-- **Agent Onboarding Guide:** `.specs/agents/onboarding.md`
-- **Multi-Agent Coordination Protocol:** `.specs/coordination/protocol.md`
-- **Active Task Board:** `.specs/coordination/task_board.md`
-- **Agent Session Registry:** `.specs/coordination/agent_registry.md`
-- **Current System State:** `.specs/state/current_state.md`
-- **Architectural Decision Records (ADRs):** `.specs/state/decisions_log.md`
+## Golden rules
+
+1. **No code without a claim.** In Build mode you may not edit source files until your claim on a task is confirmed (`.specs/coordination/protocol.md` §3).
+2. **Stay inside the Scope boundary.** Edit only files matching the task's `INCLUDED` list. Read anything; write only what is included.
+3. **Specs are contracts.** Never edit a spec, contract or ADR silently. Propose a change (`.specs/state/change_requests.md`); wait for approval.
+4. **Tests first, never weakened.** Do not delete, skip or loosen a test to make it pass. If a test looks wrong, raise it.
+5. **Evidence before "done".** A task is done only when its Completion Evidence file is merged (`.specs/agents/verification.md`).
+6. **Write only to your own files:** your message stream, your session file, your task's in-scope files, your task's evidence file. Never edit another agent's files.
+7. **Do not invent.** No new requirements, components, packages or environment variables that are not in the specs. Unknowns become assumptions (`.specs/foundation/assumptions.md`) in Plan mode and questions with a recommended default in Build mode.
+8. **Ask humans only at gates** (`.specs/agents/human_gates.md`), with a recommended default and what you will do if there is no reply.
+9. **Stop and escalate** when a budget is exhausted, the same failure repeats three times, a contract must change, or an action is irreversible or needs real credentials.
+10. **Never claim what you did not verify.** Report blocked, partial or uncertain results as such.
+
+## Commands
+
+Project build, test and lint commands are defined once in `.specs/implementation/infrastructure.md` (section "Project commands"). Never hardcode a stack's commands elsewhere.
+
+Optional helper (bash, no dependencies): `bash .specs/tools/specs.sh <check|status|next|claim|release|scope|messages>`. See `.specs/tools/specs.sh --help`.

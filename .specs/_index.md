@@ -1,87 +1,167 @@
 ---
 tier: entry
-role: multi-agent-navigation-manifest
-read: every session, before any other file
+role: navigation-manifest-and-regeneration-rules
+read: every session, right after AGENTS.md
 updated: YYYY-MM-DD
 ---
 
-# Project Index & Multi-Agent Runbook
+# Project index
 
-> AI instruction: Read this file first (or `AGENTS.md` at repository root). Do not read any other file until you have parsed the full file table below.
-> Next, read `coordination/protocol.md` and check `coordination/task_board.md` before claiming or modifying any work.
-> Always read `state/current_state.md` immediately after this file to understand active session streams.
+> AI instruction: Read `AGENTS.md` (repository root) first, then this file. Parse the file map and the regeneration rules before opening anything else. Then read `state/current_state.md` to learn the phase, profile, mode and open gates.
 
 ## Project summary
 
-<!-- Replace this paragraph with a 3–5 sentence description of the product. -->
-<!-- What does it do, who uses it, what problem does it solve, what is the core tech stack. -->
-
 **[Project name]** — [one-line description]
 
-**Stack:** [e.g. Node.js · PostgreSQL · React · deployed on Railway]
+**Stack:** [fill in after Gate G2 — e.g. language · framework · database · hosting]
+
+**Profile:** Light | Standard | Deep  (see `foundation/brief.md`; component coverage in `foundation/component_catalog.md`)
 
 ---
 
-## Spec File Map
+## Vocabulary
 
-| File | Tier | Contains | When to read |
-|------|------|----------|--------------|
-| `foundation/brief.md` | 0 | Product vision, constraints, non-negotiables | Always — first spec read |
-| `foundation/glossary.md` | 0 | Canonical terms and definitions | Before writing any spec or code |
-| `domain/user_stories.md` | 1 | User roles, stories, acceptance criteria | When generating tasks or tests |
-| `domain/domain_rules.md` | 1 | Business invariants and logic constraints | Before generating business logic |
-| `architecture/system_design.md` | 2 | Component map, patterns, communication style | When designing or debugging architecture |
-| `architecture/data_model.md` | 2 | Canonical entities, fields, relationships | Before touching schema or API |
-| `architecture/security_model.md` | 2 | Auth strategy, roles, permission matrix | Before generating auth code or endpoints |
-| `contracts/api_contracts.md` | 3 | Endpoint definitions, request/response schemas | When generating backend routes or frontend calls |
-| `contracts/database_schema.md` | 3 | Table definitions, indexes, migrations | When generating DB code or migrations |
-| `contracts/ui_contracts.md` | 3 | Component props, state, events, routes | When generating frontend components |
-| `implementation/backend_guide.md` | 4 | Folder layout, service patterns, code conventions | When writing backend code |
-| `implementation/frontend_guide.md` | 4 | Component structure, routing, state management | When writing frontend code |
-| `implementation/infrastructure.md` | 4 | Cloud, environments, CI/CD, env vars | When writing deploy configs |
-| `implementation/testing_strategy.md` | 4 | Coverage targets, test patterns, mocking rules | When writing tests |
-| `implementation/coding_standards.md` | 4 | Naming, formatting, PR process | Before writing any code |
-| `execution/tasks.md` | 5 | Master canonical task list with multi-agent scope & leases | When planning work breakdown |
-| `execution/dependency_graph.md` | 5 | Task dependency map & parallel groups | When determining task ordering |
-| `execution/sprint_plan.md` | 5 | Multi-agent sprint allocations and active milestones | When starting a sprint milestone |
-| `coordination/protocol.md` | coord | Multi-agent collaboration protocol & claiming rules | Mandatory before claiming any task |
-| `coordination/task_board.md` | coord | Live task board with active leases & claimants | When picking an unblocked task |
-| `coordination/agent_registry.md` | coord | Ledger of active and historical agent sessions | At session start, heartbeat, and exit |
-| `coordination/messages/` | coord | Append-only message streams per agent session | When announcing claims, handoffs, or milestones |
-| `agents/onboarding.md` | runbook | Step-by-step agent bootstrap and worktree setup | When initializing a new agent session |
-| `agents/lifecycle.md` | runbook | 6-phase agent lifecycle from bootstrap to completion | To follow standard execution phases |
-| `agents/task_execution.md` | runbook | Bounded implementation and scope enforcement rules | During active task implementation |
-| `agents/communication.md` | runbook | Message schemas and cross-agent event standards | When posting messages or handoffs |
-| `agents/verification.md` | runbook | Evidence-based completion and peer review guide | When validating work before PR submission |
-| `agents/conflict_resolution.md` | runbook | Concurrency, collision, and contract drift recovery | When resolving conflicts or stale state |
-| `state/current_state.md` | state | Multi-session workstreams, health, confirmed state | Every session — read after this file |
-| `state/decisions_log.md` | state | Architecture Decision Records (append-only with attribution) | Before making any architectural change |
-| `state/known_issues.md` | state | Bugs, tech debt, deferred decisions | Before touching affected areas |
+| Word | Means |
+|---|---|
+| **Tier** | A layer of spec documents (0 foundation … 5 execution). Upstream tiers govern downstream tiers. |
+| **Profile** | Project size: Light, Standard or Deep. Decides which files and gates are required. |
+| **Mode** | What the session is doing: **Plan** (create/revise specs), **Build** (implement one task), **Release** (verify and hand off). |
+| **Gate** | A point where a human decides: G1 Scope, G2 Architecture, G3 Baseline, G4 Release. |
+| **Slice** | A user-visible capability cut through all layers; the unit of planning order. |
+
+---
+
+## Spec file map
+
+Legend for Profile columns: ● required · ○ if applicable · – not needed.
+
+### Tier 0 — Foundation (human owned)
+
+| File | L | S | D | Contains | Read when |
+|---|:-:|:-:|:-:|---|---|
+| `foundation/brief.md` | ● | ● | ● | Vision, goals, success metrics, constraints, stakeholders, budgets, profile, autonomy | Always, first |
+| `foundation/glossary.md` | ○ | ● | ● | Canonical terms | Before writing any spec or code |
+| `foundation/assumptions.md` | ● | ● | ● | Assumptions and open questions | Planning; when a fact is uncertain |
+| `foundation/risks.md` | ○ | ● | ● | Risk register and mitigations | Planning; before risky tasks |
+| `foundation/research.md` | – | ○ | ● | Market, technical, legal and feasibility research | Planning (P1–P4) |
+| `foundation/component_catalog.md` | ● | ● | ● | Checklist of planning components and where each lives | P0 (to choose scope), P7 (completeness check) |
+
+### Tier 1 — Domain
+
+| File | L | S | D | Contains | Read when |
+|---|:-:|:-:|:-:|---|---|
+| `domain/capabilities.md` | ● | ● | ● | Objectives → capabilities (MoSCoW), scope | Planning; tracing |
+| `domain/user_stories.md` | ● | ● | ● | Roles, stories, acceptance criteria | Generating tasks and tests |
+| `domain/domain_rules.md` | ○ | ● | ● | Business invariants | Before business logic |
+| `domain/workflows.md` | – | ○ | ● | Business processes, state machines | Before workflow logic |
+| `domain/nfr.md` | ○ | ● | ● | Measurable quality targets | Design and verification |
+
+### Tier 2 — Architecture
+
+| File | L | S | D | Contains | Read when |
+|---|:-:|:-:|:-:|---|---|
+| `architecture/system_design.md` | ● | ● | ● | Options, chosen design, cross-cutting concerns, integrations | Designing; debugging architecture |
+| `architecture/module_map.md` | ○ | ● | ● | Modules, ownership and dependency rules | Slicing work; scope boundaries |
+| `architecture/data_model.md` | ● | ● | ● | Entities, relationships, lifecycle, classification | Before schema or API changes |
+| `architecture/security_model.md` | ● | ● | ● | Auth, permissions, threats, secrets, privacy | Before auth or endpoint code |
+
+### Tier 3 — Contracts (frozen at baseline; change only by protocol)
+
+| File | L | S | D | Contains | Read when |
+|---|:-:|:-:|:-:|---|---|
+| `contracts/api_contracts.md` | ○ | ● | ● | Endpoints, schemas, integrations, CLI | Backend routes; client calls |
+| `contracts/database_schema.md` | ○ | ● | ● | Tables, indexes, migrations | DB code |
+| `contracts/ui_contracts.md` | ○ | ○ | ● | Components, state, routes | Frontend components |
+| `contracts/design_system.md` | – | ○ | ○ | Tokens, components, accessibility | UI work |
+| `contracts/user_flows.md` | – | ○ | ○ | Screens and journeys | UI work |
+
+### Tier 4 — Implementation guides
+
+| File | Contains | Read when |
+|---|---|---|
+| `implementation/coding_standards.md` | Naming, formatting, reviews | Before any code |
+| `implementation/backend_guide.md` | Structure and service patterns | Backend code |
+| `implementation/frontend_guide.md` | Component, routing, state patterns | Frontend code |
+| `implementation/infrastructure.md` | **Project commands**, environments, CI/CD, observability, backup, release | Any command; deploy configs |
+| `implementation/testing_strategy.md` | Test pyramid, data, non-functional tests | Writing tests |
+
+### Tier 5 — Execution
+
+| File | L | S | D | Contains | Read when |
+|---|:-:|:-:|:-:|---|---|
+| `execution/milestones.md` | ● | ● | ● | Milestones and slices | Planning; reviews |
+| `execution/tasks.md` | ● | ● | ● | Task contracts (definitions only, no live status) | Claiming; implementing |
+| `execution/dependency_graph.md` | ○ | ● | ● | Ordering, lanes, critical path | Ordering work |
+| `execution/sprint_plan.md` | ○ | ○ | ● | Time-boxed allocation | Sprint start |
+| `execution/spikes.md` | ○ | ● | ● | Experiments on unknowns | Planning; risky areas |
+
+### Coordination, agents, state, operations
+
+| File | Contains | Read when |
+|---|---|---|
+| `coordination/protocol.md` | Claims (`claim/TASK-NNN` branches), leases, scope, merge authority | Before claiming any task |
+| `coordination/task_board.md` | Derived snapshot of status (never the source of truth) | Picking work |
+| `coordination/agent_registry.md` | Session file format; `coordination/sessions/` | Session start and exit |
+| `coordination/messages/` | Append-only per-session message streams | Announcing events |
+| `agents/onboarding.md` · `lifecycle.md` · `task_execution.md` | Build-mode bootstrap and loop | Build mode |
+| `agents/planning_pipeline.md` | Plan-mode runbook P0–P7 | Plan mode |
+| `agents/roles.md` | Roles, write ownership, model routing | Choosing a role |
+| `agents/human_gates.md` | Gate templates, autonomy levels, question rules | Any human interaction |
+| `agents/plan_validation.md` | Validators and critic checklist | Before every gate |
+| `agents/verification.md` | DoD, evidence file, review | Before submitting work |
+| `agents/communication.md` · `conflict_resolution.md` | Message schemas; recovery rules | Messaging; conflicts |
+| `state/current_state.md` | Phase, profile, gates, baseline | Every session |
+| `state/decisions_log.md` | ADRs | Before architectural change |
+| `state/change_requests.md` | Change control with impact analysis | Any scope, contract or plan change |
+| `state/traceability.md` | Derived requirement-to-evidence matrix | Impact analysis; release |
+| `state/known_issues.md` | Defects and debt | Before touching affected areas |
+| `state/learning_log.md` | Retrospectives and calibration | Milestone end; new project start |
+| `state/completed/` | One `TASK-NNN.md` evidence file per finished task (the "done" marker) | Verification; board derivation |
+| `operations/release_plan.md` · `runbook.md` · `handoff.md` | Release readiness, operations, handover | Release mode |
+| `tools/specs.sh` | Optional helper: `check status next claim release scope messages` | Anywhere a command is listed |
 
 ---
 
 ## Regeneration rules
 
-> If an upstream specification file changes, regenerate all files that depend on it. Do not edit derived files directly.
+> If an upstream file changes, regenerate or review everything downstream, and record the change (`state/change_requests.md`). Do not edit derived files by hand. Derived files: `task_board.md`, `traceability.md`, `README.md` setup section, API reference.
 
 ```
-brief.md changed          → regenerate everything below Tier 0
-glossary.md changed       → review all files for term consistency
-data_model.md changed     → regenerate database_schema.md + api_contracts.md + ui_contracts.md
-api_contracts.md changed  → regenerate ui_contracts.md + update testing_strategy.md + notify frontend/backend agents
-user_stories.md changed   → regenerate tasks.md + testing_strategy.md + update task_board.md
+brief.md                → review everything; goals/constraints/profile changes need human approval
+glossary.md             → review all files for term consistency
+assumptions.md          → re-check the dependents of any assumption that was disproved
+risks.md / research.md  → review system_design, nfr, spikes, milestones order
+capabilities.md         → user_stories, milestones, traceability, tasks
+user_stories.md         → tasks, testing_strategy, user_flows, traceability, release_plan UAT
+domain_rules.md         → api_contracts validation, database_schema constraints, tests, tasks that Govern it
+workflows.md            → domain_rules, api_contracts, user_flows, tests
+nfr.md                  → system_design, infrastructure, testing_strategy (non-functional tests), release_plan
+system_design.md / ADR  → module_map, data_model, security_model, contracts, implementation guides, infrastructure; reopen only dependents of the changed decision
+module_map.md           → scope boundaries in tasks, dependency_graph, lanes
+data_model.md           → database_schema, api_contracts, ui_contracts, tests
+security_model.md       → api_contracts (auth), backend_guide, tests, runbook, release_plan checks
+database_schema.md      → migrations tasks, backend_guide, tests
+api_contracts.md        → ui_contracts, testing_strategy (contract tests), tasks; notify consumer sessions (CONTRACT_CHANGE_APPLIED)
+ui_contracts.md / design_system.md / user_flows.md → frontend tasks, UI tests
+infrastructure.md       → CI, runbook, README, every task's verification command
+milestones.md           → tasks, dependency_graph, sprint_plan
+tasks.md                → dependency_graph, task_board (derived), traceability
 ```
+
+Targeted replan: change the smallest affected set; never regenerate the whole plan for one edit. Tasks already `done` are not regenerated; create a follow-up task instead.
 
 ---
 
-## Multi-Agent Session Protocol
+## Two modes at a glance
 
-1. Read `AGENTS.md` (root) and `_index.md` (this file).
-2. Execute onboarding: generate `session_id`, spin up isolated Git worktree (`agent/{session_id}`), and register in `coordination/agent_registry.md`.
-3. Read `state/current_state.md` and check active sessions.
-4. Scan `coordination/task_board.md` and select an unblocked `todo` task matching your capabilities.
-5. Secure lease via atomic commit/push; announce `TASK_CLAIMED` in your message stream (`coordination/messages/{session_id}.messages.md`).
-6. Read the tier files listed in your task's `Spec refs`.
-7. Execute implementation strictly within the task's `Scope boundary: INCLUDED` files.
-8. Validate implementation: run tests, verify acceptance criteria, compile completion evidence.
-9. Publish `TASK_COMPLETED` with evidence, submit PR to `main`, and update `state/current_state.md`.
+**Plan mode** (spec creation and revision) — follow `agents/planning_pipeline.md`: P0 triage → P1 discovery → P2 scope (**G1**) → P3 research and spikes → P4 architecture (**G2**) → P5 contracts → P6 slicing and tasks → P7 validation and baseline (**G3**). Light profile skips G2 and presents architecture inside G3.
+
+**Build mode** (one task at a time) — follow `agents/lifecycle.md`:
+1. `bash .specs/tools/specs.sh next` (or read the derived board) to pick an unblocked task.
+2. `claim` it (atomic via `claim/TASK-NNN` branch).
+3. Read only the task's `Spec refs` and `Context pack`.
+4. Write tests first, then implement inside `Scope boundary`.
+5. Run the verification commands from `implementation/infrastructure.md`.
+6. Write `state/completed/TASK-NNN.md` evidence, open a PR, release the claim.
+
+**Release mode** — follow `agents/verification.md` and `operations/release_plan.md`; Gate G4 is always human.

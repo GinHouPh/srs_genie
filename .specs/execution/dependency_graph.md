@@ -1,7 +1,7 @@
 ---
 tier: 5
-role: task-dependency-map
-depends-on: execution/tasks.md
+role: task-ordering-lanes-and-critical-path
+depends-on: execution/tasks.md · execution/milestones.md · architecture/module_map.md
 feeds-into: execution/sprint_plan.md
 owner: AI-generated · regenerate when tasks.md changes
 updated: YYYY-MM-DD
@@ -9,65 +9,56 @@ updated: YYYY-MM-DD
 
 # Dependency graph
 
-> AI instruction: Use this file to determine which task to pick next.
-> A task is "unblocked" when all tasks in its "Blocked by" list are marked `done`.
-> Never start a blocked task. When tasks.md changes, regenerate this file.
+> AI instruction: This file shows ordering; it does **not** show live status. To find unblocked work, run `bash .specs/tools/specs.sh next` (or derive from git: a task is ready when every dependency has `state/completed/TASK-NNN.md` and no `claim/TASK-NNN` branch exists). Regenerate this file when `tasks.md` changes. Check for cycles — `specs.sh check` does.
 
 ---
 
-## Current unblocked tasks
-
-> These tasks have no incomplete dependencies — any can be started now.
-
-- [ ] TASK-001: Initialize project repository
-- [ ] [other unblocked tasks]
-
----
-
-## Dependency tree
+## Dependency tree (by slice)
 
 ```
-TASK-001 (init repo)
-└── TASK-002 (DB setup)
-    └── TASK-003 (auth endpoints)
-        ├── TASK-004 (resource CRUD API)
-        │   └── TASK-005 (resource list page)
-        │       └── TASK-006 (resource form)
-        └── TASK-00X (another feature)
-            └── ...
+S-000 Walking skeleton
+TASK-001 (repo skeleton)
+├── TASK-002 (CI)
+└── TASK-003 (skeleton path)
+    └── S-001
+        TASK-004 (freeze contract)
+        ├── TASK-005 (backend)  ──┐
+        └── TASK-006 (frontend) ──┴── TASK-007 (integrate + e2e)
 ```
 
----
+## Lanes (parallel work by owner module)
 
-## Parallel opportunities
+Tasks in different lanes with disjoint `Scope boundary` sets may run at the same time.
 
-> Tasks in the same group can run simultaneously (no shared dependencies).
+| Lane | Owner module | Tasks | Can start after |
+|---|---|---|---|
+| platform | build, CI | TASK-001, 002, 003 | — |
+| contracts | contract files | TASK-004 | TASK-003 |
+| backend | backend module | TASK-005 | TASK-004 |
+| frontend | UI module | TASK-006 | TASK-004 |
+| integration | e2e | TASK-007 | TASK-005, TASK-006 |
 
-| Parallel group | Tasks | Unblocked after |
-|---------------|-------|----------------|
-| Group A | TASK-005, TASK-00X | TASK-004 done |
-| Group B | TASK-00Y, TASK-00Z | TASK-003 done |
+## Parallel groups
 
----
+| Group | Tasks | Unblocked after |
+|---|---|---|
+| A | TASK-002, TASK-003 | TASK-001 |
+| B | TASK-005, TASK-006 | TASK-004 |
 
-## Blocked tasks
+## Shared-file hotspots
 
-| Task | Blocked by | Unblocks |
-|------|-----------|---------|
-| TASK-002 | TASK-001 | TASK-003 |
-| TASK-003 | TASK-002 | TASK-004, TASK-00X |
-| TASK-004 | TASK-003 | TASK-005, TASK-006 |
-| TASK-005 | TASK-004 | TASK-006 |
-| TASK-006 | TASK-005 | — |
+List files several tasks might touch (for example a router file, a dependency manifest). Assign each to one task, or make the integrator responsible, so parallel tasks never collide.
 
----
+| File | Single owner task |
+|---|---|
+| | |
 
 ## Critical path
 
-> The longest dependency chain — delays here delay the entire project.
+The longest chain; delays here delay the release. Re-calculate after each milestone using actual durations from `state/learning_log.md`.
 
 ```
-TASK-001 → TASK-002 → TASK-003 → TASK-004 → TASK-005 → TASK-006
-   XS           S          M           M           S          M
-Total: ~[X] days on critical path
+TASK-001 → TASK-003 → TASK-004 → TASK-005 → TASK-007
+    S          M          S          M          S
+Total: ≈ [X] hours active on the critical path (range, confidence)
 ```

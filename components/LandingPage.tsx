@@ -66,7 +66,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </h1>
 
             <p className="font-body text-base sm:text-lg text-muted max-w-2xl leading-relaxed mb-8">
-              Transform product ideas through a 15-section intake wizard into a 33-file <code className="text-white bg-box px-2 py-0.5 font-mono text-sm">.specs</code> suite, <code className="text-accent bg-box px-2 py-0.5 font-mono text-sm">AGENTS.md</code> manifest, IEEE 830 formal SRS, 9 strategic planning docs, and AI-ready Vibe Tasks—powered by Multi-Provider AI and a live MCP Gateway.
+              Transform product ideas through a 15-section intake wizard into a 61-file <code className="text-white bg-box px-2 py-0.5 font-mono text-sm">.specs</code> suite, <code className="text-accent bg-box px-2 py-0.5 font-mono text-sm">AGENTS.md</code> manifest, IEEE 830 formal SRS, 9 strategic planning docs, and AI-ready Vibe Tasks—powered by Multi-Provider AI and a live MCP Gateway.
             </p>
 
             <div className="flex flex-wrap items-center gap-4">
@@ -109,7 +109,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <section className="shell">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           <div className="stat">
-            <span className="stat__value text-white">33</span>
+            <span className="stat__value text-white">61</span>
             <span className="stat__label">Atomic .Specs Files + AGENTS.md</span>
           </div>
           <div className="stat">
@@ -274,7 +274,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </h2>
           </div>
           <p className="font-body text-xs text-muted max-w-md">
-            Rather than a single bloated document, SRS Genie synthesizes 33 compartmentalized markdown files + AGENTS.md designed specifically for token-budgeted, concurrent AI coding sessions.
+            Rather than a single bloated document, SRS Genie synthesizes 61 compartmentalized markdown, coordination, and tooling files + AGENTS.md designed specifically for token-budgeted, concurrent AI coding sessions.
           </p>
         </div>
 

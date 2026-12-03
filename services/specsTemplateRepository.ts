@@ -3,18 +3,21 @@ import fallbackTemplates from './specsTemplateFallback.json';
 /**
  * Master .specs Template Repository
  * 
- * Provides access to the pristine canonical 33-file System 2 multi-agent .specs template directory.
+ * Provides access to the pristine canonical 61-file system2specs v2.0.0 template directory.
  * Every time a user creates a specification, the AI Agent creates an isolated copy
  * of this template suite specifically for the project, leaving the master templates intact.
  */
 
-// Use Vite's glob import to bundle all markdown files from the .specs template folder and AGENTS.md (with Node fallback)
+// Use Vite's glob import to bundle all markdown/script/workflow files from .specs and root entry points (with Node fallback)
 const templateModules: Record<string, string> = (typeof (import.meta as any).glob === 'function')
-  ? (import.meta as any).glob(['/.specs/**/*.md', '/AGENTS.md'], {
-      query: '?raw',
-      import: 'default',
-      eager: true
-    })
+  ? (import.meta as any).glob(
+      ['/.specs/**/*.md', '/.specs/tools/specs.sh', '/AGENTS.md', '/CLAUDE.md', '/.github/workflows/specs-check.yml'],
+      {
+        query: '?raw',
+        import: 'default',
+        eager: true
+      }
+    )
   : {};
 
 /**
@@ -28,7 +31,7 @@ function normalizeTemplatePath(rawPath: string): string {
 }
 
 /**
- * Returns a pristine dictionary of all 33 raw canonical .specs template files
+ * Returns a pristine dictionary of all 61 raw canonical system2specs v2.0.0 template files
  */
 export function getMasterSpecsTemplates(): Record<string, string> {
   const templates: Record<string, string> = {};
@@ -37,7 +40,7 @@ export function getMasterSpecsTemplates(): Record<string, string> {
     templates[cleanPath] = content;
   }
 
-  // Ensure all 33 files exist using the fallback if glob missed anything
+  // Ensure all 61 files (including .gitkeep markers) exist using the fallback if glob missed anything
   for (const [key, val] of Object.entries(fallbackTemplates as Record<string, string>)) {
     if (!templates[key]) {
       templates[key] = val;

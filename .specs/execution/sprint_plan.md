@@ -1,62 +1,44 @@
 ---
 tier: 5
-role: current-sprint-scope
-depends-on: execution/tasks.md · execution/dependency_graph.md · coordination/task_board.md
+role: current-time-box-scope
+depends-on: execution/milestones.md · execution/tasks.md · execution/dependency_graph.md
 feeds-into: state/current_state.md
 owner: human-curated · AI-drafted
 updated: YYYY-MM-DD
 ---
 
-# Sprint Plan (Multi-Agent Scope)
+# Sprint plan (optional time-box view)
 
-> AI instruction: When asked "what should I work on next?", check this file and `coordination/task_board.md`.
-> Only claim tasks listed as In Scope below. If a task not in this sprint is needed
-> to complete a sprint task, flag it via a message rather than pulling it in silently.
+> AI instruction: Use this file only when the human works in time-boxes. The authoritative order is `execution/milestones.md` and `execution/dependency_graph.md`. This file lists **which task IDs are in scope for the current time-box**; it holds no live status. Only claim tasks listed here. If a task outside the sprint is required, post an `ASSUMPTION_RAISED` or `ESCALATION` message rather than pulling it in silently.
 
 ---
 
-## Current Sprint
+## Current time-box
 
-**Sprint:** Sprint 1 — MVP Foundation  
-**Start:** YYYY-MM-DD  
-**End:** YYYY-MM-DD  
-**Goal:** Establish repository infrastructure, database containerization, initial migration, and secure authentication endpoints.
+**Name:** Sprint 1 — Milestone M0 (walking skeleton)  
+**Start:** YYYY-MM-DD   **End:** YYYY-MM-DD  
+**Goal:** A request travels UI → API → database with CI green.  
+**Capacity:** [sessions × hours, or token budget]
 
----
+## In scope
 
-## In Scope
+| Task ID | Title | Slice | Priority |
+|---|---|---|:-:|
+| TASK-001 | Repository skeleton | S-000 | P0 |
+| TASK-002 | CI | S-000 | P0 |
+| TASK-003 | Skeleton path | S-000 | P0 |
 
-| Task ID | Title | Priority | Required Capabilities | Claimed By (Session ID) | Worktree Branch | Status |
-|:--- |:--- |:---:|:--- |:--- |:--- |:---:|
-| `TASK-001` | Init repository | P0 | `devops`, `infrastructure` | — | — | todo |
-| `TASK-002` | DB setup + migration | P0 | `database`, `devops` | — | — | todo |
-| `TASK-003` | Auth endpoints | P0 | `backend`, `security` | — | — | todo |
+(Live status: `bash .specs/tools/specs.sh status`.)
 
----
+## Out of scope this time-box
 
-## Out of Scope this Sprint
+- TASK-004 … TASK-007 — next time-box
+- [Deferred feature]
 
-> Explicitly excluded — do not start these even if time allows.
+## Time-box definition of done
 
-- `TASK-004`, `TASK-005`, `TASK-006` — Deferred to Sprint 2 (Core CRUD Features)
-- Third-party OAuth providers (Google, GitHub) — Deferred to Sprint 3
-- Production deployment scripts — Deferred to Release Sprint
-
----
-
-## Sprint Notes
-
-- Multi-agent teams must adhere to `.specs/coordination/protocol.md`.
-- `TASK-001` must be completed and merged before `TASK-002` can be claimed.
-- `TASK-003` can begin once `TASK-002` migrations pass verification.
-
----
-
-## Multi-Agent Definition of Done
-
-- [ ] All in-scope tasks marked `done` in `coordination/task_board.md`.
-- [ ] Every completed task includes verified completion evidence per `agents/verification.md`.
-- [ ] Peer reviews executed and approved for all Tier 2/3 impacted tasks.
-- [ ] CI pipeline passes on `main` branch with zero regressions.
-- [ ] `state/current_state.md` updated with confirmed functional deliverables.
-- [ ] All new architectural decisions recorded with attribution in `state/decisions_log.md`.
+- [ ] Every in-scope task has `state/completed/TASK-NNN.md` evidence
+- [ ] Reviews approved where `Review required: yes`
+- [ ] CI green on `main`; slice demo passes on integrated `main`
+- [ ] New decisions recorded in `state/decisions_log.md`; changes in `state/change_requests.md`
+- [ ] `state/current_state.md` updated; retrospective entry in `state/learning_log.md`

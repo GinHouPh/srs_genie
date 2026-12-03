@@ -1,4 +1,5 @@
 import { ProjectInput, VibeTask } from '../types';
+import { cloneSpecsTemplateForProject } from './specsTemplateRepository';
 
 /**
  * Extracts a matching section from the frontier AI model's draft text
@@ -98,7 +99,7 @@ export interface DomainSpecsOverrides {
 }
 
 /**
- * Builds the complete 22-file canonical .specs hierarchy
+ * Builds the complete system2specs v2.0.0 canonical .specs hierarchy
  */
 export function buildCanonicalSpecsSuite(
   input: ProjectInput,
@@ -107,16 +108,20 @@ export function buildCanonicalSpecsSuite(
   recordFileCallback?: (path: string, tier: string, title: string, content: string) => void,
   domainOverrides?: DomainSpecsOverrides
 ): Record<string, string> {
-  const files: Record<string, string> = {};
+  const fd = input.formData || {};
+  const projectName = input.name || (fd['project_overview']?.['project_name'] as string) || 'Modern Web Application';
+  const baseTemplates = cloneSpecsTemplateForProject(projectName);
+  const files: Record<string, string> = { ...baseTemplates };
+  const recordedPaths = new Set<string>();
+
   const recordFile = (path: string, tier: string, title: string, content: string) => {
     files[path] = content;
+    recordedPaths.add(path);
     if (recordFileCallback) {
       recordFileCallback(path, tier, title, content);
     }
   };
 
-  const fd = input.formData || {};
-  const projectName = input.name || (fd['project_overview']?.['project_name'] as string) || 'Modern Web Application';
   const industry = (fd['project_overview']?.['industry'] as string) || 'Technology & Software';
   const projectType = (fd['project_overview']?.['project_type'] as string) || 'Full-Scale Production System';
   const projectSummary = (fd['project_overview']?.['project_summary'] as string) || '';
@@ -164,138 +169,18 @@ export function buildCanonicalSpecsSuite(
 
   const industryGlossary = getIndustryGlossary(industry);
 
-  // 0. AGENTS.md (Root Universal Manifest)
-  recordFile('AGENTS.md', 'Root', 'Universal Agent Directives & Universal Manifest', `# AGENTS.md — Autonomous Agent Directives & Universal Manifest: ${projectName}
+  // 0. AGENTS.md (Root Universal Manifest — preserved from system2specs v2.0.0 template)
+  if (baseTemplates['AGENTS.md']) {
+    recordFile('AGENTS.md', 'Root', 'Universal Agent Directives & Manifest', baseTemplates['AGENTS.md']);
+  }
 
-> **Mandatory Reading for All AI Agents:**  
-> This repository operates under a cross-platform, multi-agent engineering specification system.
-> Before taking any action, inspecting code, or making edits, you MUST read and follow the master navigation index at \`.specs/_index.md\` and the coordination protocol at \`.specs/coordination/protocol.md\`.
-
----
-
-## 1. Core Operating Principles
-1. **Never Infer Unstated Requirements:** Authoritative truth flows strictly from \`.specs/foundation/brief.md\` and downstream tier specifications.
-2. **Never Write Without a Confirmed Lease:** You must claim an unblocked task on \`.specs/coordination/task_board.md\` and announce it in your session stream before modifying any file.
-3. **Respect File Scope Boundaries:** Only touch files explicitly declared under your task's \`Scope boundary: INCLUDED\` list. Modifying files outside your boundary is a critical protocol violation.
-4. **Isolate Concurrent Work:** Always work inside an independent Git worktree (\`agent/{session_id}\`). Never edit directly on the shared \`main\` trunk.
-5. **Evidence-Based Completion:** Never mark a task \`done\` without providing reproducible test commands, test logs, and acceptance verification in your completion report.
-
----
-
-## 2. Fast Bootstrap Commands
-- **Install Dependencies:** \`npm install\` (Use clean install: \`npm ci --prefer-offline\`)
-- **Lint & Static Typecheck:** \`npm run lint\` && \`npx tsc --noEmit\`
-- **Unit & Integration Tests:** \`npm test\`
-- **Build Production Bundle:** \`npm run build\`
-- **Local Sandbox Server:** \`npm run dev\`
-
----
-
-## 3. Specification Navigation Index
-- **Master Index & Cascade Rules:** \`.specs/_index.md\`
-- **Agent Onboarding Guide:** \`.specs/agents/onboarding.md\`
-- **Multi-Agent Coordination Protocol:** \`.specs/coordination/protocol.md\`
-- **Active Task Board:** \`.specs/coordination/task_board.md\`
-- **Agent Session Registry:** \`.specs/coordination/agent_registry.md\`
-- **Current System State:** \`.specs/state/current_state.md\`
-- **Architectural Decision Records (ADRs):** \`.specs/state/decisions_log.md\`
-`);
-
-  // 1. _index.md
-  recordFile('_index.md', 'Entry', 'Project Index & Navigation Manifest', `---
-tier: entry
-role: multi-agent-navigation-manifest
-read: every session, before any other file
-updated: ${dateStr}
----
-
-# Project Index & Multi-Agent Runbook: ${projectName}
-
-> **Autonomous AI Agent Instruction:**  
-> Read this file first (or \`AGENTS.md\` at repository root). Do not read any other file until you have parsed the full file table below.
-> Next, read \`coordination/protocol.md\` and check \`coordination/task_board.md\` before claiming or modifying any work.
-> Always read \`state/current_state.md\` immediately after this file to understand active session streams.
-
----
-
-## Executive Project Summary
-
-**${projectName}** is an enterprise-grade ${projectType.toLowerCase()} engineered for the **${industry}** sector.
-It provides ${targetUsers} with high-throughput workflows, real-time collaboration, and bulletproof security isolation.
-${projectSummary.trim() ? `\n> **Authoritative Build Vision:**  \n> ${projectSummary.trim().replace(/\n+/g, ' ').slice(0, 320)}${projectSummary.trim().length > 320 ? '...' : ''}\n` : ''}
-- **Architecture Classification:** ${archPattern}
-- **API Standard:** ${apiStyle}
-- **Core Technology Stack:** ${backend} · ${database} · ${frontend}
-- **Hosting & Infrastructure:** ${hosting}
-- **Target Release Timeline:** ${timeline} | **Budget Scope:** ${budget}
-- **Dynamic Task Backlog:** ${dynamicTasks.length} atomic implementation tasks formulated
-
----
-
-## Spec File Map
-
-| File | Tier | Contains | When to read |
-|------|------|----------|--------------|
-| \`foundation/brief.md\` | 0 | Product vision, constraints, non-negotiables | Always — first spec read |
-| \`foundation/glossary.md\` | 0 | Canonical terms and definitions | Before writing any spec or code |
-| \`domain/user_stories.md\` | 1 | User roles, stories, acceptance criteria | When generating tasks or tests |
-| \`domain/domain_rules.md\` | 1 | Business invariants and logic constraints | Before generating business logic |
-| \`architecture/system_design.md\` | 2 | Component map, patterns, communication style | When designing or debugging architecture |
-| \`architecture/data_model.md\` | 2 | Canonical entities, fields, relationships | Before touching schema or API |
-| \`architecture/security_model.md\` | 2 | Auth strategy, roles, permission matrix | Before generating auth code or endpoints |
-| \`contracts/api_contracts.md\` | 3 | Endpoint definitions, request/response schemas | When generating backend routes or frontend calls |
-| \`contracts/database_schema.md\` | 3 | Table definitions, indexes, migrations | When generating DB code or migrations |
-| \`contracts/ui_contracts.md\` | 3 | Component props, state, events, routes | When generating frontend components |
-| \`implementation/backend_guide.md\` | 4 | Folder layout, service patterns, code conventions | When writing backend code |
-| \`implementation/frontend_guide.md\` | 4 | Component structure, routing, state management | When writing frontend code |
-| \`implementation/infrastructure.md\` | 4 | Cloud, environments, CI/CD, env vars | When writing deploy configs |
-| \`implementation/testing_strategy.md\` | 4 | Coverage targets, test patterns, mocking rules | When writing tests |
-| \`implementation/coding_standards.md\` | 4 | Naming, formatting, PR process | Before writing any code |
-| \`execution/tasks.md\` | 5 | Master canonical task list with multi-agent scope & leases | When planning work breakdown |
-| \`execution/dependency_graph.md\` | 5 | Task dependency map & parallel groups | When determining task ordering |
-| \`execution/sprint_plan.md\` | 5 | Multi-agent sprint allocations and active milestones | When starting a sprint milestone |
-| \`coordination/protocol.md\` | coord | Multi-agent collaboration protocol & claiming rules | Mandatory before claiming any task |
-| \`coordination/task_board.md\` | coord | Live task board with active leases & claimants | When picking an unblocked task |
-| \`coordination/agent_registry.md\` | coord | Ledger of active and historical agent sessions | At session start, heartbeat, and exit |
-| \`coordination/messages/\` | coord | Append-only message streams per agent session | When announcing claims, handoffs, or milestones |
-| \`agents/onboarding.md\` | runbook | Step-by-step agent bootstrap and worktree setup | When initializing a new agent session |
-| \`agents/lifecycle.md\` | runbook | 6-phase agent lifecycle from bootstrap to completion | To follow standard execution phases |
-| \`agents/task_execution.md\` | runbook | Bounded implementation and scope enforcement rules | During active task implementation |
-| \`agents/communication.md\` | runbook | Message schemas and cross-agent event standards | When posting messages or handoffs |
-| \`agents/verification.md\` | runbook | Evidence-based completion and peer review guide | When validating work before PR submission |
-| \`agents/conflict_resolution.md\` | runbook | Concurrency, collision, and contract drift recovery | When resolving conflicts or stale state |
-| \`state/current_state.md\` | state | Multi-session workstreams, health, confirmed state | Every session — read after this file |
-| \`state/decisions_log.md\` | state | Architecture Decision Records (append-only with attribution) | Before making any architectural change |
-| \`state/known_issues.md\` | state | Bugs, tech debt, deferred decisions | Before touching affected areas |
-
----
-
-## Regeneration rules
-
-> If an upstream specification file changes, regenerate all files that depend on it. Do not edit derived files directly.
-
-\`\`\`
-brief.md changed          → regenerate everything below Tier 0
-glossary.md changed       → review all files for term consistency
-data_model.md changed     → regenerate database_schema.md + api_contracts.md + ui_contracts.md
-api_contracts.md changed  → regenerate ui_contracts.md + update testing_strategy.md + notify frontend/backend agents
-user_stories.md changed   → regenerate tasks.md + testing_strategy.md + update task_board.md
-\`\`\`
-
----
-
-## Multi-Agent Session Protocol
-
-1. Read \`AGENTS.md\` (root) and \`_index.md\` (this file).
-2. Execute onboarding: generate \`session_id\`, spin up isolated Git worktree (\`agent/{session_id}\`), and register in \`coordination/agent_registry.md\`.
-3. Read \`state/current_state.md\` and check active sessions.
-4. Scan \`coordination/task_board.md\` and select an unblocked \`todo\` task matching your capabilities.
-5. Secure lease via atomic commit/push; announce \`TASK_CLAIMED\` in your message stream (\`coordination/messages/{session_id}.messages.md\`).
-6. Read the tier files listed in your task's \`Spec refs\`.
-7. Execute implementation strictly within the task's \`Scope boundary: INCLUDED\` files.
-8. Validate implementation: run tests, verify acceptance criteria, compile completion evidence.
-9. Publish \`TASK_COMPLETED\` with evidence, submit PR to \`main\`, and update \`state/current_state.md\`.
-`);
+  // 1. _index.md (Derived from system2specs v2.0.0 template with project summary injected)
+  const indexSummaryBlock = `**${projectName}** — ${projectType} engineered for the **${industry}** sector, providing ${targetUsers} with ${archPattern} workflows.\n\n**Stack:** ${backend} · ${database} · ${frontend} · hosted on ${hosting}${projectSummary.trim() ? `\n\n> **Build Vision:** ${projectSummary.trim().replace(/\n+/g, ' ').slice(0, 320)}${projectSummary.trim().length > 320 ? '...' : ''}` : ''}`;
+  const populatedIndex = (baseTemplates['_index.md'] || '')
+    .replace(/\*\*\[Project name\]\*\* — \[one-line description\]\r?\n\r?\n\*\*Stack:\*\* \[e\.g\.[^\]]+\]/, indexSummaryBlock)
+    .replace('<!-- Replace this paragraph with a 3–5 sentence description of the product. -->', '')
+    .replace('<!-- What does it do, who uses it, what problem does it solve, what is the core tech stack. -->', '');
+  recordFile('_index.md', 'Entry', 'Project Index & Navigation Manifest', populatedIndex);
 
   // 2. foundation/brief.md
   recordFile('foundation/brief.md', 'Tier 0', 'Product Brief', `---
@@ -1193,24 +1078,20 @@ updated: ${dateStr}
 - **Error Handling:** Never swallow caught exceptions; always log structured context or bubble via custom \`AppError\`.
 `);
 
-  // 17. execution/tasks.md
+  // 17. execution/tasks.md (system2specs v2.0.0 task contracts)
   const tasksMarkdown = dynamicTasks.map(t => `### ${t.id}: ${t.title}
-**Status:** ${t.status || 'todo'}  
 **Complexity:** ${t.complexity || 'M'}  
+**Execution mode:** ${t.dependsOn && t.dependsOn !== '—' ? 'sequential' : 'parallel'}  
 **Governs:** ${t.governs || 'US-001 · DR-001'}  
 **Spec refs:** ${(t.specRefs && t.specRefs.length > 0) ? t.specRefs.map(r => `\`${r}\``).join(' · ') : '`implementation/coding_standards.md` · `contracts/api_contracts.md`'}  
 **Depends on:** ${t.dependsOn || '—'}  
 **Required capabilities:** ${(t.requiredCapabilities && t.requiredCapabilities.length > 0) ? t.requiredCapabilities.map(c => `\`${c}\``).join(', ') : '`backend`'}  
-**Claimed by:** ${t.claimedBy || '—'}  
-**Claimed at:** ${t.claimedAt || '—'}  
-**Lease expires:** ${t.leaseExpires || '—'}  
 **Scope boundary:**  
 - **INCLUDED:** ${(t.scopeIncluded && t.scopeIncluded.length > 0) ? t.scopeIncluded.map(p => `\`${p}\``).join(', ') : `\`${t.fileContext || 'src/'}\``}  
 - **EXCLUDED:** ${(t.scopeExcluded && t.scopeExcluded.length > 0) ? t.scopeExcluded.map(p => `\`${p}\``).join(', ') : '`.specs/**`'}  
-**Verification target:** ${t.verificationTarget || 'npm test and npm run build succeed with 0 errors.'}  
+**Tests first:** Write failing unit/integration tests for all governed requirements before implementing production code.  
+**Done when:** ${t.verificationTarget || 'npm test and npm run build succeed with 0 errors.'}  
 **Review required:** ${t.reviewRequired ? 'yes' : 'no'}  
-**Reviewer:** ${t.reviewer || '—'}  
-**Completion evidence:** ${t.completionEvidence || '—'}  
 ${t.notes ? `**Notes:** ${t.notes}  \n` : ''}
 **Description:**
 ${t.description}
@@ -1345,731 +1226,131 @@ ${sprint1Rows}
 - [ ] CI pipeline passes on \`main\` branch with zero regressions.
 `);
 
-  // 20. coordination/protocol.md
-  recordFile('coordination/protocol.md', 'Coordination', 'Multi-Agent Coordination Protocol', `---
-tier: coordination
-role: multi-agent-collaboration-protocol
-read: mandatory before claiming or executing any task
-updated: ${dateStr}
----
+  // 20. coordination/protocol.md is preserved from system2specs v2.0.0 baseTemplates
 
-# Multi-Agent Coordination Protocol: ${projectName}
-
-> AI instruction: This document defines the non-negotiable rules of engagement for all AI coding agents working on this project.
-> No agent is permitted to write or edit source code without an active, confirmed task claim secured through this protocol.
-> Violation of scope boundaries or silent contract alteration will result in automated rejection during peer review and CI integration.
-
----
-
-## 1. Identity & Session Conventions
-
-### 1.1 Agent Identity vs. Session Identity
-- **Platform Identity:** The vendor or runtime executing the code (e.g. \`codex\`, \`claude-code\`, \`cursor\`, \`windsurf\`, \`gemini-cli\`, \`copilot\`, \`antigravity\`).
-- **Session Identity (\`session_id\`):** A unique, deterministic string generated at startup representing this specific execution instance.
-  
-Format:
-\`\`\`
-{platform_short}-{YYYYMMDD}-{HHMMSS}
-\`\`\`
-Platform Prefix Map:
-- \`cx\` = OpenAI Codex CLI / Desktop
-- \`cc\` = Claude Code (Anthropic)
-- \`cr\` = Cursor IDE Agent
-- \`ws\` = Windsurf / Cascade (Codeium)
-- \`gm\` = Google Gemini CLI / Jules
-- \`cp\` = GitHub Copilot Coding Agent
-- \`ag\` = Google Antigravity Agent
-- \`xx\` = Generic / Custom Coding Agent
-
-*Example:* \`cc-20261123-143022\`
-
----
-
-## 2. Workspace Isolation: Git Worktrees
-
-To prevent filesystem conflicts, \`index.lock\` collisions, and partial file reads between concurrent agents:
-1. Every session **must** create its own isolated Git worktree:
-   \`\`\`bash
-   git fetch origin main
-   git worktree add -b agent/{session_id} ../wt-{session_id} origin/main
-   \`\`\`
-2. The agent executes all commands, edits, and test runs strictly inside its dedicated worktree directory (\`../wt-{session_id}\`).
-3. The main working directory and \`main\` branch are strictly read-only trunks merged only via Pull Requests.
-
----
-
-## 3. Task Claiming & Lease Protocol
-
-### 3.1 Eligibility Check
-Before claiming a task from \`.specs/coordination/task_board.md\`, the agent must verify:
-- Task status is \`todo\`.
-- All prerequisite tasks listed under \`Depends on\` are marked \`done\` on \`main\`.
-- The task's \`Required Capabilities\` match the agent's declared skills.
-- The task's \`Scope boundary: INCLUDED\` does not intersect with any actively running task's included files.
-
-### 3.2 Atomic Push Claim
-To guarantee distributed, race-condition-free claiming without requiring a centralized database:
-1. Agent edits \`.specs/coordination/task_board.md\` setting:
-   - \`Status: claimed\`
-   - \`Claimed by: {session_id}\`
-   - \`Claimed at: {UTC ISO timestamp}\`
-   - \`Lease expires: {Claimed at + 4 hours}\`
-2. Agent commits and attempts to push to the coordination tracking branch:
-   \`\`\`bash
-   git commit -m "chore(claim): TASK-NNN by {session_id}"
-   git push origin agent/{session_id}
-   \`\`\`
-3. If the push or subsequent PR fails due to a concurrent write collision:
-   - Run \`git pull --rebase\`.
-   - If another agent has claimed the target task, abort your claim immediately, revert your local board change, and pick another unblocked task.
-
-### 3.3 Lease Durations & Heartbeats
-- **Default Lease:** 4 hours from the claim timestamp.
-- **Heartbeat Requirement:** Agents working on long tasks should publish a \`SESSION_HEARTBEAT\` message every 30–60 minutes in their message stream.
-- **Stale Claim Reclaim:** If a task remains \`claimed\` or \`in-progress\` for > 4 hours with no active heartbeat or PR activity, any newly joined agent may reclaim the task by logging a \`TASK_RECLAIMED\` notice and resetting the lease.
-
----
-
-## 4. Scope Boundary Enforcement
-
-Every task defines strict scope boundaries:
-- **\`Scope boundary: INCLUDED\`:** The exact files and directories the agent is authorized to create or edit.
-- **\`Scope boundary: EXCLUDED\`:** Files the agent must NEVER modify directly (e.g. shared configs, database schemas, API contracts, specification files).
-
-> **Enforcement Rule:** A Pull Request that modifies files outside the task's \`INCLUDED\` boundary will fail independent peer review and will be rejected with \`REVISION_REQUIRED\`.
-
----
-
-## 5. Contract Change Protocol
-
-If an agent discovers that implementing its assigned task requires changing an approved shared contract (e.g. \`api_contracts.md\`, \`database_schema.md\`, \`data_model.md\`):
-1. **Never edit the contract silently.**
-2. Post a \`CONTRACT_CHANGE_PROPOSED\` message in your session message stream detailing:
-   - The exact proposed change.
-   - The architectural justification.
-   - Which other tasks/agents are impacted.
-3. Pause implementation of the affected interface until a human or designated architecture agent approves the change and updates the authoritative spec.
-
----
-
-## 6. Communication & Logging Standards
-
-- Agents communicate exclusively through append-only markdown streams in \`.specs/coordination/messages/\`.
-- Every agent writes **only** to \`.specs/coordination/messages/{session_id}.messages.md\`.
-- No agent ever edits or overwrites another agent's message file.
-- All messages follow the schemas specified in \`.specs/agents/communication.md\`.
-`);
-
-  // 21. coordination/task_board.md
-  const todoCount = dynamicTasks.filter(t => !t.status || t.status === 'todo').length;
-  const claimedCount = dynamicTasks.filter(t => t.status === 'claimed').length;
-  const inProgressCount = dynamicTasks.filter(t => t.status === 'in-progress').length;
-  const reviewCount = dynamicTasks.filter(t => t.status === 'review').length;
+  // 21. coordination/task_board.md (Derived Snapshot — system2specs v2.0.0)
   const doneCount = dynamicTasks.filter(t => t.status === 'done').length;
-  const blockedCount = dynamicTasks.filter(t => t.status === 'blocked').length;
+  const reviewCount = dynamicTasks.filter(t => t.status === 'review').length;
+  const claimedCount = dynamicTasks.filter(t => t.status === 'claimed' || t.status === 'in-progress').length;
+  const blockedCount = dynamicTasks.filter(t => Boolean(t.dependsOn && t.dependsOn !== '—')).length;
+  const todoCount = Math.max(0, dynamicTasks.length - doneCount - reviewCount - claimedCount - blockedCount);
 
-  const taskBoardRows = dynamicTasks.map(t =>
-    `| \`${t.id}\` | ${t.title.slice(0, 36)} | ${t.status || 'todo'} | ${t.complexity || 'M'} | ${t.claimedBy || '—'} | ${t.leaseExpires || '—'} | ${t.dependsOn ? `\`${t.dependsOn}\`` : '—'} | ${t.reviewer || '—'} |`
-  ).join('\n');
+  const snapshotRows = dynamicTasks.map(t => {
+    const derivedStatus = t.status === 'done'
+      ? 'done'
+      : (t.dependsOn && t.dependsOn !== '—')
+        ? 'blocked'
+        : 'todo';
+    return `| \`${t.id}\` | ${t.title.slice(0, 40)} | ${derivedStatus} | ${t.dependsOn || '—'} | — |`;
+  }).join('\n');
 
-  const taskManifestsBoard = dynamicTasks.map(t => `### ${t.id}: ${t.title}
-- **Status:** ${t.status || 'todo'}
-- **Complexity:** ${t.complexity || 'M'}
-- **Governs:** ${t.governs || 'US-001 · DR-001'}
-- **Spec refs:** ${(t.specRefs && t.specRefs.length > 0) ? t.specRefs.map(r => `\`${r}\``).join(' · ') : '`implementation/coding_standards.md` · `contracts/api_contracts.md`'}
-- **Depends on:** ${t.dependsOn || '—'}
-- **Required capabilities:** ${(t.requiredCapabilities && t.requiredCapabilities.length > 0) ? t.requiredCapabilities.map(c => `\`${c}\``).join(', ') : '`backend`'}
-- **Claimed by:** ${t.claimedBy || '—'}
-- **Claimed at:** ${t.claimedAt || '—'}
-- **Lease expires:** ${t.leaseExpires || '—'}
-- **Scope boundary:**
-  - **INCLUDED:**
-${(t.scopeIncluded || ['src/**']).map(p => `    - \`${p}\``).join('\n')}
-  - **EXCLUDED:**
-${(t.scopeExcluded || ['.specs/**']).map(p => `    - \`${p}\``).join('\n')}
-- **Verification target:** ${t.verificationTarget || 'npm test and npm run build succeed with zero errors.'}
-- **Review required:** ${t.reviewRequired ? 'yes' : 'no'}
-- **Reviewer:** ${t.reviewer || '—'}
-- **Completion evidence:** ${t.completionEvidence || '—'}
-${t.notes ? `- **Notes:** ${t.notes}\n` : ''}`).join('\n---\n\n');
-
-  recordFile('coordination/task_board.md', 'Coordination', 'Live Task Board & Active Leases', `---
+  recordFile('coordination/task_board.md', 'Coordination', 'Task Board (Derived Snapshot)', `---
 tier: coordination
-role: live-task-board
-read: before selecting or claiming any task
+role: task-board-snapshot
+read: for a human-readable overview only — live state comes from git
 updated: ${dateStr}
 ---
 
-# Live Task Board: ${projectName}
+# Task Board (Derived Snapshot): ${projectName}
 
-> AI instruction: Use this board to identify unblocked tasks, check current ownership, and manage task leases.
-> Before starting work on any task, secure your claim following \`.specs/coordination/protocol.md\` §3.
-> Always check that \`Blocked by\` dependencies are marked \`done\` before claiming.
-
----
-
-## 1. Task Summary Metrics
-
-| Total Tasks | Todo | Claimed | In Progress | In Review | Done | Blocked |
-| :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| ${dynamicTasks.length} | ${todoCount} | ${claimedCount} | ${inProgressCount} | ${reviewCount} | ${doneCount} | ${blockedCount} |
-
----
-
-## 2. Active Task Table
-
-| Task ID | Title | Status | Complexity | Claimed By | Lease Expires (UTC) | Blocked By | Reviewer |
-| :--- | :--- | :--- | :---: | :--- | :--- | :--- | :--- |
-${taskBoardRows}
+> AI instruction: **Do not edit this file to claim, start or finish a task.** Live status is derived from git, not from this file:
+>
+> | Status | How it is determined |
+> |---|---|
+> | \`done\` | \`.specs/state/completed/TASK-NNN.md\` exists on \`origin/main\` |
+> | \`claimed\` | ref \`origin/claim/TASK-NNN\` exists |
+> | \`review\` | an open Pull Request from the claimant's \`agent/*\` branch names the task |
+> | \`blocked\` | not done/claimed, and a \`Depends on\` task is not \`done\` |
+> | \`todo\` | none of the above and all dependencies are \`done\` |
+>
+> Get the live view with \`bash .specs/tools/specs.sh status\` and the next claimable tasks with \`bash .specs/tools/specs.sh next\`.
+> Only the integrator (or \`specs.sh status --write\`) refreshes the snapshot below, at merge time.
 
 ---
 
-## 3. Detailed Task Manifests
+## Snapshot
 
-${taskManifestsBoard}
+**Generated:** ${new Date().toISOString()} from \`origin/main\`
+
+| Total | Todo | Blocked | Claimed | Review | Done |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| ${dynamicTasks.length} | ${todoCount} | ${blockedCount} | ${claimedCount} | ${reviewCount} | ${doneCount} |
+
+<!-- BEGIN DERIVED -->
+| Task ID | Title | Status | Depends On | Claim Ref |
+| :--- | :--- | :---: | :--- | :--- |
+${snapshotRows}
+<!-- END DERIVED -->
+
+---
+
+## Why this file is not the source of truth
+
+Task *definitions* live only in \`execution/tasks.md\`; task *state* lives in git refs (\`claim/TASK-NNN\`) and completion evidence files (\`state/completed/TASK-NNN.md\`).
 `);
 
-  // 22. coordination/agent_registry.md
-  recordFile('coordination/agent_registry.md', 'Coordination', 'Agent Session Registry', `---
-tier: coordination
-role: agent-session-registry
-read: start and end of every session
-updated: ${dateStr}
----
-
-# Agent Session Registry: ${projectName}
-
-> AI instruction: Every agent session must register itself in the table below upon initialization.
-> Format your \`Session ID\` as \`{platform}-{YYYYMMDD}-{HHMMSS}\` (see \`.specs/coordination/protocol.md\` §1).
-> Update your \`Last Heartbeat\` and \`Status\` during execution, and mark your session \`completed\` before exiting.
-
----
-
-## Active & Historical Sessions
-
-| Session ID | Platform | Agent Role | Worktree Branch | Status | Started At (UTC) | Last Heartbeat (UTC) | Current Task |
-| :--- | :--- | :--- | :--- | :---: | :--- | :--- | :--- |
-| \`example-session-001\` | Antigravity | orchestrator | \`main\` | completed | ${dateStr}T10:00:00Z | ${dateStr}T10:45:00Z | — |
-
----
-
-## Session Status Definitions
-- \`active\`: Session is actively computing, editing, or executing tests.
-- \`idle\`: Session is initialized or waiting on peer review / contract decision.
-- \`completed\`: Session has finished all claimed work, submitted PRs, and exited cleanly.
-- \`abandoned\`: Session exceeded the 4-hour lease threshold with no heartbeat or activity.
-
----
-
-## Heartbeat & Recovery Guidelines
-1. **Heartbeat Cadence:** Update your \`Last Heartbeat\` timestamp every 30 to 60 minutes if working on long-running tasks.
-2. **Crash Detection:** If an agent session has no heartbeat update for > 4 hours and holds an active task claim, any newly initializing agent may mark that session \`abandoned\` and reclaim the task per \`.specs/coordination/protocol.md\` §3.3.
-`);
-
-  // 23. coordination/messages/.gitkeep
-  recordFile('coordination/messages/.gitkeep', 'Coordination', 'Message Stream Directory Marker', `# Directory for per-session append-only agent message logs (.specs/coordination/messages/{session_id}.messages.md)\n`);
-
-  // 24. agents/onboarding.md
-  recordFile('agents/onboarding.md', 'Agents', 'Agent Onboarding Runbook', `---
-tier: agents
-role: agent-onboarding-runbook
-read: first action of any new agent joining the repository
-updated: ${dateStr}
----
-
-# Agent Onboarding Runbook: ${projectName}
-
-> AI instruction: Follow this exact 5-step checklist whenever you start a new session or join this project repository.
-> Do not begin inspecting code or editing files until Step 5 is completed.
-
----
-
-## Step 1: Establish Your Session Identity
-Generate your unique \`session_id\` using the platform prefix and UTC timestamp:
-\`\`\`text
-{platform_prefix}-{YYYYMMDD}-{HHMMSS}
-\`\`\`
-*Platform Prefixes:*
-\`cx\` (Codex), \`cc\` (Claude Code), \`cr\` (Cursor), \`ws\` (Windsurf), \`gm\` (Gemini CLI), \`cp\` (Copilot), \`ag\` (Antigravity), \`xx\` (Other).
-
-*Example:* \`cc-20261123-143022\`
-
----
-
-## Step 2: Create Your Isolated Git Worktree
-Never work directly in the root repository directory or on the \`main\` branch.
-Run the following shell commands:
-\`\`\`bash
-# Fetch latest repository state
-git fetch origin main
-
-# Create a clean worktree on a new branch named after your session
-git worktree add -b agent/{session_id} ../wt-{session_id} origin/main
-
-# Change directory into your worktree
-cd ../wt-{session_id}
-
-# Install dependencies offline/cached
-npm ci --prefer-offline
-\`\`\`
-
----
-
-## Step 3: Register in the Agent Session Registry
-Open \`.specs/coordination/agent_registry.md\` and append your session entry to the **Active & Historical Sessions** table:
-\`\`\`markdown
-| \`{session_id}\` | {Platform Name} | {Role/Specialization} | \`agent/{session_id}\` | active | {UTC Start Time} | {UTC Start Time} | — |
-\`\`\`
-
----
-
-## Step 4: Initialize Your Message Stream
-Create a dedicated append-only message file at:
-\`\`\`text
-.specs/coordination/messages/{session_id}.messages.md
-\`\`\`
-Add the header block and emit your initial \`SESSION_STARTED\` message:
-\`\`\`markdown
-# Session Message Stream: {session_id}
-**Platform:** {Platform Name}  
-**Started:** {UTC Start Time}  
-**Worktree:** agent/{session_id}  
-
----
-
-## MSG-001: SESSION_STARTED
-- **Timestamp:** {UTC Start Time}
-- **Task:** none
-- **Priority:** info
-- **Payload:**
-  Agent session initialized on branch \`agent/{session_id}\`. Worktree created. Onboarding completed.
-\`\`\`
-
----
-
-## Step 5: Read Current State & Select Task
-1. Read \`.specs/_index.md\` and \`.specs/state/current_state.md\`.
-2. Open \`.specs/coordination/task_board.md\` and claim an unblocked task per \`.specs/coordination/protocol.md\` §3.
-`);
-
-  // 25. agents/lifecycle.md
-  recordFile('agents/lifecycle.md', 'Agents', 'Agent Session Lifecycle', `---
-tier: agents
-role: agent-lifecycle-runbook
-read: during every stage of session execution
-updated: ${dateStr}
----
-
-# Agent Session Lifecycle: ${projectName}
-
-> AI instruction: All agents must execute their tasks following the 6 sequential phases defined below.
-> Never skip phases or advance to task completion without satisfying verification gates.
-
----
-
-## Lifecycle Overview
-
-\`\`\`
-Phase 1: Bootstrap & Orient  ──►  Phase 2: Task Claiming  ──►  Phase 3: Bounded Implementation
-             ▲                                                               │
-             │ (Recovery/Rebase)                                             ▼
-Phase 6: Rebase & Recover    ◄──  Phase 5: Evidence & Done  ◄──  Phase 4: Verification & Audit
-\`\`\`
-
----
-
-## Phase 1: Bootstrap & Orient
-1. Execute \`.specs/agents/onboarding.md\` steps (generate \`session_id\`, create worktree, register session, create message log).
-2. Read \`.specs/_index.md\`, \`.specs/coordination/protocol.md\`, and \`.specs/state/current_state.md\`.
-3. Check \`.specs/state/decisions_log.md\` for past architectural decisions (ADRs) that constrain the project.
-
----
-
-## Phase 2: Task Selection & Claiming
-1. Inspect \`.specs/coordination/task_board.md\`.
-2. Filter for tasks with \`Status: todo\` whose \`Blocked by\` dependencies are marked \`done\`.
-3. Select a task matching your capabilities (\`Required capabilities\`).
-4. Secure the lease:
-   - Edit \`.specs/coordination/task_board.md\` setting status to \`claimed\`, your \`session_id\`, and \`lease_expires\` (+4 hours).
-   - Commit and push to \`agent/{session_id}\`.
-   - If a merge/push conflict occurs because another agent claimed first, pull rebase and pick another unblocked task.
-5. Emit \`TASK_CLAIMED\` in your message stream.
-
----
-
-## Phase 3: Bounded Implementation
-1. Read all specification files cited under the task's \`Spec refs\` field.
-2. Formulate an internal implementation plan.
-3. Review the task's \`Scope boundary: INCLUDED\` and \`EXCLUDED\` lists.
-4. Modify and create files **strictly within** the \`INCLUDED\` boundary.
-5. Never edit \`EXCLUDED\` files. If a shared contract change is needed, emit \`CONTRACT_CHANGE_PROPOSED\` and wait for sign-off.
-6. Post a \`PROGRESS_UPDATE\` message when reaching major milestones.
-
----
-
-## Phase 4: Verification & Audit
-1. Run local test suites:
-   \`\`\`bash
-   npm test
-   npm run lint
-   npx tsc --noEmit
-   \`\`\`
-2. Check that the task's specific \`Verification target\` is completely met.
-3. Verify that all domain rules (DR-NNN) and acceptance criteria (AC-NNN) governed by the task pass without regressions.
-4. Compile the mandatory **Completion Evidence Block** (see \`.specs/agents/verification.md\`).
-
----
-
-## Phase 5: Completion & Handoff
-1. Publish \`TASK_COMPLETED\` with full evidence block to your message stream.
-2. Update \`.specs/coordination/task_board.md\` setting status to \`done\` (or \`review\` if review is required).
-3. Update \`.specs/state/current_state.md\` recording completed work in your active session workstream.
-4. Push your branch and open a Pull Request targeting \`main\`.
-5. If exiting session, update \`.specs/coordination/agent_registry.md\` setting status to \`completed\`.
-
----
-
-## Phase 6: Conflict Recovery & Rebase
-If PR integration or lease check encounters a collision:
-- Follow \`.specs/agents/conflict_resolution.md\` to rebase cleanly or release lease.
-`);
-
-  // 26. agents/task_execution.md
-  recordFile('agents/task_execution.md', 'Agents', 'Bounded Task Execution Guide', `---
-tier: agents
-role: task-execution-guide
-read: during Phase 3 implementation
-updated: ${dateStr}
----
-
-# Bounded Task Execution Guide: ${projectName}
-
-> AI instruction: This guide governs the code writing process.
-> Adhere strictly to scope boundaries, follow coding standards, and avoid unauthorized architectural changes.
-
----
-
-## 1. Scope Boundary Invariants
-
-Every task in \`.specs/coordination/task_board.md\` contains an explicit scope boundary definition.
-
-\`\`\`markdown
-**Scope boundary:**
-  - INCLUDED: [Explicit file/directory allowlist]
-  - EXCLUDED: [Explicit read-only allowlist]
-\`\`\`
-
-### The 4 Boundary Rules:
-1. **Zero Out-of-Scope Writes:** You may only create, modify, or delete files matching the patterns under \`INCLUDED\`.
-2. **Read-Only Context:** Files under \`EXCLUDED\` may be read for reference (e.g. types, shared utilities, contracts), but must **never** be edited directly during task execution.
-3. **Spec Files are Immutable During Coding:** Never edit files inside \`.specs/\` (except your own message file and the task board status) without following the Decision/Proposal protocol.
-4. **Pre-Commit Verification:** Run \`git status\` and \`git diff --name-only\` before committing. If any modified file is not in \`INCLUDED\`, revert it immediately:
-   \`\`\`bash
-   git checkout origin/main -- path/to/unauthorized/file
-   \`\`\`
-
----
-
-## 2. Shared Code Patterns & Standards
-
-- **TypeScript Strictness:** Never use \`any\`. Use \`unknown\` and type guards, or define explicit domain types in module schemas.
-- **Layered Architecture:**
-  - Routers only bind endpoints to controllers and middleware.
-  - Controllers only parse requests, invoke services, and serialize response envelopes.
-  - Services contain business logic, calculations, and domain rule checks (DR-NNN).
-  - Repositories execute database queries and return domain models.
-- **Error Handling:** Always throw specific domain errors from \`shared/errors.ts\` (\`ValidationError\`, \`DomainRuleError\`, \`NotFoundError\`, \`ForbiddenError\`). Never throw raw generic errors or return unhandled 500s.
-- **Logging:** Use structured JSON logging with \`{ timestamp, level, request_id, user_id, action }\`. Never log credentials, passwords, or PII.
-
----
-
-## 3. Dependency Management Guardrails
-
-- **No Unauthorized Packages:** Never run \`npm install <new-package>\` without documenting the requirement in a proposal. Use existing libraries listed in \`package.json\`.
-- **Environment Variables:** Never reference \`process.env.VARIABLE_NAME\` directly in business logic. All configuration must be accessed through validated \`config/env.ts\` as defined in \`implementation/infrastructure.md\`.
-`);
-
-  // 27. agents/communication.md
-  recordFile('agents/communication.md', 'Agents', 'Cross-Agent Communication Standard', `---
-tier: agents
-role: cross-agent-communication-standard
-read: when formatting or parsing messages
-updated: ${dateStr}
----
-
-# Cross-Agent Communication Standard: ${projectName}
-
-> AI instruction: All communication between agents is persisted in \`.specs/coordination/messages/{session_id}.messages.md\`.
-> Every entry must follow the standardized markdown message format defined below.
-
----
-
-## 1. Universal Message Envelope Format
-
-\`\`\`markdown
----
-
-## MSG-{sequence_number}: {MESSAGE_TYPE}
-- **Timestamp:** {ISO 8601 UTC Timestamp}
-- **Task:** {TASK-NNN or "none" or "general"}
-- **Priority:** info | action-required | urgent
-- **Payload:**
-  {Structured description, evidence, proposal, or handoff details}
-\`\`\`
-
----
-
-## 2. Standard Message Types & Templates
-
-### 2.1 \`SESSION_STARTED\`
-Emitted upon completing onboarding.
-\`\`\`markdown
-## MSG-001: SESSION_STARTED
-- **Timestamp:** ${dateStr}T14:30:25Z
-- **Task:** none
-- **Priority:** info
-- **Payload:**
-  Agent session initialized on branch \`agent/cc-auth\`. Clean worktree created from \`origin/main\`. Read \`_index.md\` and \`protocol.md\`. Ready to evaluate tasks.
-\`\`\`
-
-### 2.2 \`TASK_CLAIMED\`
-Emitted immediately upon updating \`.specs/coordination/task_board.md\`.
-\`\`\`markdown
-## MSG-002: TASK_CLAIMED
-- **Timestamp:** ${dateStr}T14:32:00Z
-- **Task:** TASK-003
-- **Priority:** action-required
-- **Payload:**
-  Claimed TASK-003 (Auth Endpoints). Prerequisite TASK-002 confirmed done. Lease active for 4 hours.
-\`\`\`
-
-### 2.3 \`PROGRESS_UPDATE\`
-Emitted at key implementation milestones.
-\`\`\`markdown
-## MSG-003: PROGRESS_UPDATE
-- **Timestamp:** ${dateStr}T15:15:00Z
-- **Task:** TASK-003
-- **Priority:** info
-- **Payload:**
-  Implemented JWT signing service and Argon2id password hasher. Passing unit tests.
-\`\`\`
-
-### 2.4 \`CONTRACT_CHANGE_PROPOSED\`
-Emitted when an agent discovers a schema or contract deficiency.
-\`\`\`markdown
-## MSG-004: CONTRACT_CHANGE_PROPOSED
-- **Timestamp:** ${dateStr}T15:45:00Z
-- **Task:** TASK-003
-- **Priority:** urgent
-- **Payload:**
-  Propose adding 'mfa_enabled' boolean column to users table in contracts/database_schema.md.
-\`\`\`
-
-### 2.5 \`TASK_COMPLETED\`
-Emitted upon completing implementation and satisfying verification gates.
-\`\`\`markdown
-## MSG-005: TASK_COMPLETED
-- **Timestamp:** ${dateStr}T16:30:00Z
-- **Task:** TASK-003
-- **Priority:** action-required
-- **Payload:**
-  Completed implementation of TASK-003. Verification evidence included. PR opened for review.
-\`\`\`
-`);
-
-  // 28. agents/verification.md
-  recordFile('agents/verification.md', 'Agents', 'Evidence-Based Verification Standard', `---
-tier: agents
-role: verification-and-review-standard
-read: during Phase 4 and Phase 5
-updated: ${dateStr}
----
-
-# Evidence-Based Verification & Peer Review Standard: ${projectName}
-
-> AI instruction: An agent must never mark a task \`done\` or \`review\` without providing deterministic proof of correctness.
-> Claims such as "implemented successfully" or "tests passed" without supporting command outputs and file lists are treated as unverified.
-
----
-
-## 1. Mandatory Completion Evidence Format
-
-Every completed task must produce this standardized markdown evidence block in its Pull Request description and in its session message log:
-
-\`\`\`markdown
-### Verification Evidence: TASK-NNN
-- **Executed By:** {session_id}
-- **Execution Date:** {ISO Timestamp}
-- **Files Created:**
-  - \`path/to/created_file.ts\`
-- **Files Modified (Within Scope):**
-  - \`path/to/modified_file.ts\`
-- **Files Modified Outside Scope:** NONE (Verified clean via git diff)
-- **Deterministic Test Results:**
-  - Command: \`npm test path/to/test.ts\`
-  - Output: \`PASS (N tests, 100% assertions met, 0 failures)\`
-  - Branch Coverage: \`XX.X%\` (Minimum target: 80% for services, 90% for utils)
-- **Invariant & Rule Verification:**
-  - \`DR-001\` (Rule Name): Verified via test case \`file.test.ts#L45\`
-- **Acceptance Criteria Checklist:**
-  - [x] AC-1: [Exact condition verified]
-  - [x] AC-2: [Exact condition verified]
-- **Known Assumptions & Limitations:**
-  - [Any assumptions or "none"]
-\`\`\`
-
----
-
-## 2. Peer Review Checklist (For Reviewer Agents)
-
-When an agent is requested to review another agent's completed work (\`TASK-NNN\` with status \`review\`):
-
-### 1. Scope Boundary Verification
-- Run \`git diff origin/main...agent/{claimant_session} --name-only\`.
-- Confirm that **every single modified file** is explicitly listed in the task's \`Scope boundary: INCLUDED\` list.
-- If ANY unauthorized file is modified: **REJECT** immediately with \`REVISION_REQUIRED\`.
-
-### 2. Independent Test Execution
-- Check out the PR branch in an isolated reviewer worktree:
-  \`\`\`bash
-  git fetch origin agent/{claimant_session}
-  npm test
-  npm run lint
-  npx tsc --noEmit
-  \`\`\`
-- Verify all automated checks pass with zero warnings or errors.
-`);
-
-  // 29. agents/conflict_resolution.md
-  recordFile('agents/conflict_resolution.md', 'Agents', 'Conflict Resolution & Recovery Guide', `---
-tier: agents
-role: conflict-resolution-and-recovery-guide
-read: when encountering concurrency errors, merge conflicts, or stale state
-updated: ${dateStr}
----
-
-# Conflict Resolution & Recovery Guide: ${projectName}
-
-> AI instruction: Use this runbook when an operation fails due to concurrency collisions, stale claims, broken merges, or crashes.
-> Follow the deterministic resolution algorithms below.
-
----
-
-## 1. Simultaneous Task Claim Collision
-
-### Symptom:
-You updated \`.specs/coordination/task_board.md\` to claim \`TASK-NNN\`, but your Git push was rejected with \`[rejected - non-fast-forward]\`.
-
-### Recovery Algorithm:
-1. Fetch latest remote state:
-   \`\`\`bash
-   git fetch origin main
-   \`\`\`
-2. Inspect the latest \`coordination/task_board.md\` on \`origin/main\`.
-3. If another agent successfully committed a claim to \`TASK-NNN\` first:
-   - Revert your local task board change:
-     \`\`\`bash
-     git checkout origin/main -- .specs/coordination/task_board.md
-     \`\`\`
-   - Log \`MSG-XXX: CLAIM_COLLISION_RESOLVED\` in your session stream:
-     *"Task TASK-NNN was claimed by {competing_session}. Releasing local attempt."*
-   - Return to \`coordination/task_board.md\` and claim the next available unblocked task.
-4. If the conflict was merely an unrelated message or file edit:
-   - Run \`git rebase origin/main\`.
-   - Re-push your claim.
-
----
-
-## 2. Crashed Agent / Expired Lease Reclaim
-
-### Symptom:
-A task is marked \`claimed\` or \`in-progress\`, but its \`lease_expires\` timestamp has passed (> 4 hours), or the owning agent session in \`agent_registry.md\` has no heartbeat for > 4 hours.
-
-### Recovery Algorithm:
-1. Verify that no open Pull Request exists from the claimant's branch.
-2. In your session stream, post \`TASK_RECLAIM_ANNOUNCED\`:
-   *"Task TASK-NNN lease expired at {timestamp} with no activity. Reclaiming task."*
-3. Update \`.specs/coordination/agent_registry.md\` marking the old session as \`abandoned\`.
-4. Update \`.specs/coordination/task_board.md\`:
-   - Reset task status to \`claimed\`.
-   - Set \`Claimed by\` to your own \`session_id\`.
-   - Set \`Lease expires\` to current UTC time + 4 hours.
-5. Commit and push the reclaim.
-
----
-
-## 3. Git Merge Conflicts on Feature Integration
-
-### Symptom:
-When rebasing your worktree branch on \`origin/main\`, Git halts with merge conflicts.
-
-### Recovery Algorithm:
-1. If the conflict is inside your task's \`Scope boundary: INCLUDED\` files:
-   - Inspect upstream changes from \`origin/main\`.
-   - Resolve conflict preserving both upstream contract compliance and your task's implementation.
-   - Run \`npm test\` to verify zero regressions.
-   - Run \`git add <file>\` and \`git rebase --continue\`.
-2. If the conflict is inside an \`EXCLUDED\` file (e.g. a shared config or schema modified by another merged PR):
-   - **Do NOT manually resolve the conflict.**
-   - Abort rebase: \`git rebase --abort\`.
-   - Check if the upstream contract change invalidates your implementation.
-   - Post a \`CONTRACT_DRIFT_DETECTED\` message in your stream and request peer coordination.
-`);
-
-  // 30. state/current_state.md
-  recordFile('state/current_state.md', 'State', 'Multi-Session Handoff Ledger', `---
-role: multi-session-handoff-ledger
+  // 22..29. coordination/agent_registry.md, messages/.gitkeep, sessions/.gitkeep, and agents/* are preserved from system2specs v2.0.0 baseTemplates
+
+  // 30. state/current_state.md (system2specs v2.0.0)
+  recordFile('state/current_state.md', 'State', 'Project State & Phase Ledger', `---
+role: project-state-and-handoff-ledger
 read: start of EVERY session (immediately after _index.md)
-write: end of EVERY session
+write: only at phase changes, milestone changes, and by the integrator at merge time
 owner: AI writes · human reviews
-format: append-and-prune multi-session ledger
+format: short, pruned, no per-session blocks
 updated: ${dateStr}
 ---
 
-# Current State & Multi-Session Runtime Ledger: ${projectName}
+# Current State: ${projectName}
 
-> AI instruction: Read this at the start of every session before reading any spec.
-> Write to this at the END of every session.
-> Do NOT overwrite other agents' active session workstreams. Update your own session block.
-
----
-
-## ⚡ Quick Context (Read First)
-
-**Active Milestone:** Sprint 1 — MVP Foundation  
-**Trunk Status:** \`main\` branch passing all lint and test gates  
-**Active Workstreams:** No active external claims; all Sprint 1 tasks currently available  
-**Next Recommended Action:** Claim \`${dynamicTasks[0]?.id || 'TASK-001'}\` (${dynamicTasks[0]?.title || 'Initialize project repository'}) on \`.specs/coordination/task_board.md\`  
+> AI instruction: Read this at the start of every session. It answers four questions: what phase is the project in, what is the active milestone, what is blocked, and what should happen next.
+>
+> **Do not write per-session progress here.** Session progress belongs in your own message stream and session file (\`coordination/messages/\`, \`coordination/sessions/\`). Editing one shared ledger from many agents causes merge conflicts. This file changes rarely.
 
 ---
 
-## Active Session Workstreams
+## Quick Context
 
-<!-- Agents add and update their active session blocks here. Prune once merged to main. -->
+**Phase:** \`building\`  <!-- planning | building | releasing | maintaining -->
+**Planning stage:** P7 — Baseline ready  <!-- P0..P7; only meaningful while Phase = planning -->
+**Project profile:** \`Standard\`  <!-- Light | Standard | Deep, set in P0, see foundation/brief.md -->
+**Autonomy level:** \`A2\`  <!-- A1 guided | A2 gated (default) | A3 autonomous; see agents/human_gates.md -->
+**Active milestone:** \`Sprint 1 — MVP Foundation\`  <!-- see execution/milestones.md -->
+**Baseline:** \`baseline/v1\`  <!-- latest git tag baseline/vN, set at Gate G3 -->
+**Trunk status:** \`main\` passing all lint and test gates
+**Next recommended action:** Run \`bash .specs/tools/specs.sh next\` and claim \`${dynamicTasks[0]?.id || 'TASK-001'}\` (${dynamicTasks[0]?.title || 'Initialize project repository'}).
 
-*(No active sessions currently running. Ready for agent onboarding.)*
+---
+
+## Open Gates & Pending Decisions
+
+*(none)*
 
 ---
 
 ## Persistent State
 
-### What's Working (Confirmed)
-- System 2 multi-agent specification architecture fully formulated (${dynamicTasks.length} bespoke tasks across Tiers 0–5 + Coordination + Agents + State).
-- Universal agent entrypoint established at \`AGENTS.md\`.
+### What's working (confirmed)
+- \`system2specs\` v2.0.0 multi-agent specification architecture formulated (${dynamicTasks.length} bespoke tasks across Tiers 0–5 + Operations + Coordination + Agents + State).
+- Universal agent entrypoints established at \`AGENTS.md\` and \`CLAUDE.md\`.
 
-### What's Broken or Incomplete
+### What's broken or incomplete
 - Source code implementation not yet begun (all Phase 0 tasks in \`todo\` status).
 - Tracked issues: None currently open (see \`state/known_issues.md\`).
 
-### Active Constraints
-- Git worktree isolation is mandatory for all parallel agent sessions.
-- Zero out-of-scope modifications allowed during task execution.
+### Active constraints
+- Git worktree isolation is mandatory for parallel sessions.
+- Zero out-of-scope modifications during task execution.
+- Contracts change only through \`state/change_requests.md\`.
 
 ---
 
-## Pending Cross-Agent Decisions & Proposals
+## Session Start Checklist
 
-*(None pending).*
+- [ ] Read \`AGENTS.md\` and \`_index.md\`.
+- [ ] Read this file; note the Phase and which mode you are in.
+- [ ] **Build mode:** run \`agents/onboarding.md\` (worktree, session file, message stream), then claim a task with \`specs.sh next\` / \`specs.sh claim\`.
+- [ ] Implement only within the task's \`INCLUDED\` scope; verify; write the evidence file in \`state/completed/\`; open the PR.
 `);
 
   // 31. state/decisions_log.md
@@ -2189,6 +1470,16 @@ updated: ${dateStr}
 2. **Third-Party Payment Gateway Webhook Latency:** Payment webhooks may experience network jitter; idempotency keys and retry workers must process webhooks asynchronously.
 3. **Multi-Region Latency Optimization:** In v1, database traffic routes to a single primary region; multi-region read replicas are slated for v2.0.
 `);
+
+  // Emit callbacks for all remaining system2specs v2.0.0 template files not explicitly overridden above
+  if (recordFileCallback) {
+    for (const [tplPath, tplContent] of Object.entries(baseTemplates)) {
+      if (!recordedPaths.has(tplPath)) {
+        const tierLabel = tplPath.includes('/') ? tplPath.split('/')[0] : 'Entry';
+        recordFileCallback(tplPath, tierLabel, tplPath, tplContent);
+      }
+    }
+  }
 
   return files;
 }

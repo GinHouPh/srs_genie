@@ -217,3 +217,25 @@ Errors:
 **Errors:**
 - 403 FORBIDDEN — insufficient role
 - 422 DOMAIN_RULE_VIOLATION — DR-00X
+
+---
+
+## Integrations (external systems)
+
+| Integration | Direction | Endpoint / event | Request/response or payload schema | Auth | Rate limits | Errors and retries | Sandbox / test double |
+|---|---|---|---|---|---|---|---|
+| | | | | | | | |
+
+## Webhooks and events (if any)
+
+Event name, payload schema, signature verification, retry and idempotency rules.
+
+## CLI contract (if the product has a command-line interface)
+
+| Command | Arguments / flags | Output (stdout/JSON) | Exit codes | Errors |
+|---|---|---|---|---|
+| | | | | |
+
+## Versioning and deprecation
+
+Versioning scheme, backward-compatibility rule, deprecation notice period.

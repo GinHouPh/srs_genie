@@ -7,28 +7,39 @@ updated: YYYY-MM-DD
 
 # Agent Session Registry
 
-> AI instruction: Every agent session must register itself in the table below upon initialization.
-> Format your `Session ID` as `{platform}-{YYYYMMDD}-{HHMMSS}` (see `.specs/coordination/protocol.md` §1).
-> Update your `Last Heartbeat` and `Status` during execution, and mark your session `completed` before exiting.
+> AI instruction: Every session registers by creating **its own file** `.specs/coordination/sessions/{session_id}.md`. Never edit another session's file and never add rows to a shared table — shared tables are the main source of merge conflicts in multi-agent work.
 
 ---
 
-## Active & Historical Sessions
+## Session file format
 
-| Session ID | Platform | Agent Role | Worktree Branch | Status | Started At (UTC) | Last Heartbeat (UTC) | Current Task |
-| :--- | :--- | :--- | :--- | :---: | :--- | :--- | :--- |
-| `example-session-001` | Antigravity | orchestrator | `main` | completed | 2026-11-23T20:00:00Z | 2026-11-23T20:50:00Z | — |
-
+```markdown
 ---
-
-## Session Status Definitions
-- `active`: Session is actively computing, editing, or executing tests.
-- `idle`: Session is initialized or waiting on peer review / contract decision.
-- `completed`: Session has finished all claimed work, submitted PRs, and exited cleanly.
-- `abandoned`: Session exceeded the 4-hour lease threshold with no heartbeat or activity.
-
+session_id: cc-20261201-090500
+platform: Claude Code
+role: builder                      # orchestrator | analyst | architect | builder | reviewer | critic | verifier | integrator
+capabilities: [backend, database, testing]
+branch: agent/cc-20261201-090500
+status: active                     # active | idle | completed | abandoned
+started_at: 2026-12-01T09:05:00Z
+current_task: TASK-003             # or none
 ---
+```
 
-## Heartbeat & Recovery Guidelines
-1. **Heartbeat Cadence:** Update your `Last Heartbeat` timestamp every 30 to 60 minutes if working on long-running tasks.
-2. **Crash Detection:** If an agent session has no heartbeat update for > 4 hours and holds an active task claim, any newly initializing agent may mark that session `abandoned` and reclaim the task per `.specs/coordination/protocol.md` §3.3.
+Update `status` and `current_task` only in your own file, and push the update to your branch. The last push to your `agent/*` branch is your heartbeat.
+
+## Status definitions
+
+- `active` — computing, editing or running tests.
+- `idle` — initialized, or waiting on review or a contract decision.
+- `completed` — finished all claimed work, submitted PRs, exited cleanly.
+- `abandoned` — lease expired with no pushes and no open PR (set by whoever reclaims the task; see `protocol.md` §3.5).
+
+## Listing sessions
+
+```bash
+git fetch origin 'refs/heads/agent/*:refs/remotes/origin/agent/*'
+git for-each-ref refs/remotes/origin/agent --format='%(refname:short) %(committerdate:iso8601)'
+```
+
+Session files are pruned from `main` when the session's work has merged (the integrator deletes them in the merge commit or a periodic cleanup commit).

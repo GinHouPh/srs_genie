@@ -88,3 +88,37 @@ updated: YYYY-MM-DD
 ### CORS policy
 **Allowed origins:** [list, or * for public API]
 **Credentials:** [yes/no]
+
+---
+
+## Permission matrix (completeness rule)
+
+Every endpoint and operation in `contracts/api_contracts.md` appears in the matrix above with a role decision (allow/deny/own-only). `specs.sh check` flags endpoints with no entry.
+
+## Threat model (Standard: top threats · Deep: full STRIDE)
+
+| ID | Asset / entry point | Threat (STRIDE) | Likelihood | Impact | Mitigation | Verified by (test/task) |
+|---|---|---|---|---|---|---|
+| T-001 | | | | | | |
+
+## Secrets and keys
+
+Where each secret lives, who can read it, rotation schedule, how it is injected. Never store secret values in the repository.
+
+## Privacy and compliance
+
+| Item | Decision |
+|---|---|
+| Personal data collected and purpose | |
+| Lawful basis / consent | |
+| Retention and deletion | linked to `architecture/data_model.md` lifecycle |
+| Applicable regulations | from `foundation/research.md` |
+| Data residency | from `foundation/brief.md` constraints |
+
+## AI safety (if the product uses models or agents)
+
+Prompt-injection handling, tool permission limits, output validation, data leakage controls, logging of model decisions.
+
+## Security verification
+
+Static analysis, dependency and secret scanning in CI; abuse-case tests for each Must threat; penetration or review step for Deep profile.

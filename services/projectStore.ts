@@ -336,7 +336,7 @@ class ProjectStore {
       status: 'SUCCESS',
       resourceType: 'project',
       resourceId: record.id,
-      details: `Synthesized complete 22-file .specs suite for "${record.name}" under tenant ${tenantId}.`
+      details: `Synthesized complete system2specs v2.0.0 .specs suite for "${record.name}" under tenant ${tenantId}.`
     });
 
     return record;

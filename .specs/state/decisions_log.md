@@ -31,7 +31,10 @@ Options considered:
   C. [Option] — [tradeoff]
 Decision: [Which option, and the one-sentence reason.]
 Consequences: [What does this decision make easier? What does it make harder?]
+Reversibility: reversible | costly-to-reverse | irreversible   (irreversible/costly decisions need human approval at G2)
+Requirements/NFRs driving it: [US-NNN · NFR-NNN]
 Affects: [Which spec files reflect this decision]
+Revisit if: [Trigger that would reopen it, e.g. a spike result]
 ```
 
 ---
@@ -54,29 +57,49 @@ Affects: [Which spec files reflect this decision]
 
 **Consequences:** Simplifies CI/CD and local development. Agents must strictly enforce module boundaries — no cross-module imports except through defined public interfaces and shared types.
 
+**Reversibility:** costly-to-reverse (splitting later is possible but expensive)  
+**Requirements/NFRs driving it:** small team; simple operations  
+**Revisit if:** a module needs independent scaling or deploy cadence  
 **Affects:** `architecture/system_design.md` · `implementation/backend_guide.md`
 
 ---
 
-## ADR-002: Cross-Platform Multi-Agent Collaboration Protocol (System 2 Architecture)
+## ADR-002: Git-native multi-agent coordination (System 2 architecture)
 **Date:** 2026-11-23  
-**Status:** accepted  
-**Decided by:** Antigravity Architect (Approved by Human)  
-**Proposed in:** Specification Reengineering Master Initiative  
-**Reviewers:** Human Project Owner  
+**Status:** accepted (revised in v2.0.0 — claims, done-marker and merge authority redefined; see `.specs/CHANGELOG.md`)  
+**Decided by:** Human Project Owner  
+**Proposed in:** Specification re-engineering initiative  
 
-**Context:** The project requires coordination among multiple independent AI coding platforms (Codex, Claude Code, Cursor, Windsurf, Copilot, Gemini CLI) without relying on a proprietary central AI orchestrator.
+**Context:** Coordination among independent AI coding tools (Codex, Claude Code, Cursor, Windsurf, Copilot, Gemini CLI) without a proprietary central orchestrator. v1 used shared markdown files for claims and status, which cannot be atomic and collides on merge.
 
 **Options considered:**
-- A. Pure shared markdown files — zero isolation, high write collisions and merge conflicts.
-- B. Central custom orchestration server — high operational complexity and non-baseline requirement.
-- C. Hybrid Specification + Git Worktrees + Append-Only Message Streams — repository-native, zero custom infrastructure, strict filesystem isolation via Git worktrees, atomic claiming, and independent peer review.
+- A. Shared markdown files for status — simple, but non-atomic claims and constant merge conflicts.
+- B. Central orchestration server — strong guarantees, but new infrastructure and vendor coupling.
+- C. Git as the coordination substrate — worktree isolation, claim branches (`claim/TASK-NNN`, atomic via push), completion files, per-session append-only streams, integrator-only merges.
 
-**Decision:** Option C (Hybrid Specification + Git Worktrees + Append-Only Message Streams). Leverages the `AGENTS.md` open standard as universal entry point, Git worktrees for filesystem safety, and lock-free append-only message logs for communication.
+**Decision:** Option C. `AGENTS.md` is the universal entry point; the only shared mutable truth is git refs and files owned by exactly one writer.
 
-**Consequences:** Enables vendor-neutral parallel development. Requires agents to follow the 6-phase lifecycle, respect scope boundaries, and provide reproducible test evidence before marking tasks complete.
+**Reversibility:** reversible.  
+**Consequences:** Vendor-neutral parallel work; no central service. Requires discipline (one writer per file) and the optional `specs.sh` helper to be convenient. Board views are derived and may lag a push.  
+**Affects:** `AGENTS.md` · `.specs/coordination/**` · `.specs/agents/**` · `.specs/execution/tasks.md` · `.specs/state/**`
 
-**Affects:** `AGENTS.md` · `.specs/_index.md` · `.specs/coordination/**` · `.specs/agents/**` · `.specs/execution/tasks.md` · `.specs/state/current_state.md`
+---
+
+## ADR-003: Two-mode spec system with an embedded planning pipeline
+**Date:** YYYY-MM-DD  
+**Status:** accepted  
+**Decided by:** Human Project Owner  
+**Proposed in:** v2.0.0 upgrade  
+
+**Context:** v1 covered execution well but left planning (discovery, architecture options, risks, validation) to the human.
+**Options considered:**
+- A. Keep specs execution-only — human plans everything.
+- B. Add a planning pipeline (P0–P7) with gates, profiles, validators and a critic, driven by the same files.
+
+**Decision:** Option B. Plan mode creates the specs; Build mode executes tasks; Release mode verifies and hands off. Four human gates; profiles Light/Standard/Deep scale the ceremony.
+**Reversibility:** reversible.  
+**Consequences:** More files, scaled by profile. A goal statement can start the whole process.  
+**Affects:** `.specs/agents/planning_pipeline.md` · `human_gates.md` · `plan_validation.md` · `foundation/component_catalog.md`
 
 ---
 

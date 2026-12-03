@@ -1,86 +1,98 @@
 ---
 tier: 0
 role: source-of-truth
-owner: human
+owner: human (AI drafts from the goal statement, human approves at Gate G1)
 triggers-regen: all tiers below
 updated: YYYY-MM-DD
 ---
 
 # Product brief
 
-> AI instruction: This is the root source of truth. Do not infer requirements not stated
-> here. If something is ambiguous, record the question in `state/current_state.md` and
-> ask the human before proceeding. Every downstream spec derives from this file.
+> AI instruction: This is the root source of truth. Do not infer requirements that are not stated here. Draft it from the human's goal statement in P0–P2, mark every inferred item `[ASSUMED]` and copy it to `foundation/assumptions.md`. Ask the human only for what cannot be inferred or what is expensive to get wrong (see `agents/human_gates.md`). Every downstream spec derives from this file.
+
+---
+
+## Project control (decided at P0)
+
+| Setting | Value | Notes |
+|---|---|---|
+| **Profile** | Light / Standard / Deep | Light: small, single-purpose, ≈ days · Standard: typical product, ≈ weeks · Deep: complex, regulated or large, ≈ months |
+| **Autonomy level** | A1 / A2 / A3 | A1 ask before each phase · A2 gates only (default) · A3 gates only for irreversible/expensive items |
+| **Mode now** | Plan / Build / Release | Mirrored in `state/current_state.md` |
+| **Human attention budget** | e.g. 3 interactions before G3 | Questions are batched; see `agents/human_gates.md` |
+| **Cost / time budget** | e.g. $50 model spend; 2 weeks elapsed | Agents stop and report at 80% |
+| **Change tolerance** | e.g. auto-approve changes ≤ 1 task and no contract/scope effect | Used by `state/change_requests.md` |
 
 ---
 
 ## What it is
 
-<!-- 2–4 sentences. What does this product do? What is the core user action? -->
-
 **Product name:** [Name]
 
-**Description:**
-[Describe the product clearly. Avoid marketing language. What does a user actually do with it?]
+**Description:** [What does a user actually do with it? No marketing language.]
 
----
-
-## Who uses it
-
-<!-- List each user role and what they fundamentally need. Keep it short. -->
-
-| Role | Core need |
-|------|-----------|
-| [Role 1] | [What they need to accomplish] |
-| [Role 2] | [What they need to accomplish] |
-
----
+**Goal statement (verbatim from the human):**
+> [Paste the original request here. It is never edited.]
 
 ## The problem it solves
 
-<!-- One paragraph. What is painful or missing without this product? -->
+[One paragraph: what is painful or missing without this product?]
 
----
+## Business context
+
+| Item | Answer |
+|---|---|
+| Business model / why it matters | |
+| Target market and size | |
+| Competitors or alternatives | |
+| Build vs. buy conclusion | |
+
+## Who uses it (stakeholders)
+
+| Role | Core need | Decision power |
+|---|---|---|
+| [Role 1] | | |
+| [Role 2] | | |
+| Sponsor / approver | | Approves gates |
+
+## Objectives and success metrics
+
+| ID | Objective | Metric | Target | How measured | Priority |
+|---|---|---|---|---|---|
+| OBJ-001 | | | | | Must |
+
+Success criteria must be **measurable**. These feed `operations/release_plan.md` §6 (goal scorecard).
 
 ## Non-negotiable constraints
 
-<!-- Hard rules the AI must never violate or work around. -->
-
 - [ ] [e.g. Must work offline]
-- [ ] [e.g. All data must stay in the Philippines (data residency)]
+- [ ] [e.g. Data must stay in a given country (residency)]
 - [ ] [e.g. Must support Android 8+]
-- [ ] [e.g. Must be operable by non-technical staff]
+- [ ] [e.g. Budget ceiling, deadline, mandatory vendor, legal requirement]
 
----
+## Tech stack (fixed decisions only)
 
-## Tech stack (fixed decisions)
-
-<!-- Only list what is already decided. Leave blank if not yet decided — do not guess. -->
+<!-- List only what is already decided by the human. Leave blank otherwise — the architect proposes options at G2. -->
 
 | Layer | Choice | Reason |
-|-------|--------|--------|
-| Backend language | | |
-| Backend framework | | |
+|---|---|---|
+| Language(s) | | |
+| Framework(s) | | |
 | Database | | |
-| Frontend framework | | |
-| Auth provider | | |
+| Frontend | | |
+| Auth | | |
 | Hosting | | |
 | CI/CD | | |
 
----
-
-## Out of scope (v1)
-
-<!-- Explicit list of what is NOT being built in v1. Prevents scope creep. -->
+## Out of scope (this release)
 
 - [Feature not being built]
 - [Integration not being built]
 
----
+## Team and resources
 
-## Success criteria
-
-<!-- How do we know v1 is done? Measurable outcomes. -->
-
-- [ ] [e.g. A user can register, log in, and complete the core action without assistance]
-- [ ] [e.g. System handles 100 concurrent users without degradation]
+| Item | Answer |
+|---|---|
+| Humans available and roles | |
+| Agent sessions / models available | |
+| Tools, accounts, access to be provided by humans | |

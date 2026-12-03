@@ -930,8 +930,8 @@ ${Object.entries(this.strategicPlans).map(([filename, doc]) => `## Document: ${f
 
     this.emit({
       type: 'action',
-      title: 'Compiling 33 Project .specs & Multi-Agent Files from Strategic Architecture',
-      content: `Commencing top-down population of all 33 project specification and multi-agent coordination files derived from PRD, designs, architecture, tech specs, roadmap, risk, QA, and deployment plans.`
+      title: 'Compiling Project .specs & Multi-Agent Files from Strategic Architecture',
+      content: `Commencing top-down population of all ${Object.keys(projectTemplateCopy).length} system2specs v2.0.0 project specification and multi-agent coordination files derived from PRD, designs, architecture, tech specs, roadmap, risk, QA, and deployment plans.`
     });
 
     // Synthesize all 33 files using the plan and tasks
@@ -1028,16 +1028,18 @@ Include the application route/screen table (route, component/screen, role, layou
 
     // Annotate _index.md with AI synthesis metadata
     if (this.compiledSpecs['_index.md']) {
-      this.compiledSpecs['_index.md'] = this.compiledSpecs['_index.md'].replace(
-        '## Executive Project Summary',
-        `## AI Synthesis Engine\n\nOrchestrated by **SpecAgent** via **${this.modelDef?.name || 'Gemini 2.5 Flash'}** (${this.modelDef?.providerName || 'Google Gemini'}) · Context: ${this.modelDef?.contextWindow || '1M Tokens'} · Engine Speed: ${this.modelDef?.speed || 'Ultra Fast'}\n\n## Executive Project Summary`
-      );
+      const aiHeader = `## AI Synthesis Engine\n\nOrchestrated by **SpecAgent** via **${this.modelDef?.name || 'Gemini 2.5 Flash'}** (${this.modelDef?.providerName || 'Google Gemini'}) · Context: ${this.modelDef?.contextWindow || '1M Tokens'} · Engine Speed: ${this.modelDef?.speed || 'Ultra Fast'}\n\n`;
+      if (this.compiledSpecs['_index.md'].includes('## Project summary')) {
+        this.compiledSpecs['_index.md'] = this.compiledSpecs['_index.md'].replace('## Project summary', `${aiHeader}## Project summary`);
+      } else {
+        this.compiledSpecs['_index.md'] = this.compiledSpecs['_index.md'].replace('## Executive Project Summary', `${aiHeader}## Executive Project Summary`);
+      }
     }
 
     this.emit({
       type: 'thought',
       title: 'Specification Package Verification & Ready for Export',
-      content: `All 33 canonical specification and multi-agent coordination files and 9 Strategic Planning Documents verified. ${this.dynamicTasks.length} dynamic tasks ready. Suite packaged for interactive preview, ZIP export, and MCP coding agent tools.`
+      content: `All ${Object.keys(this.compiledSpecs).length} canonical specification and multi-agent coordination files and 9 Strategic Planning Documents verified. ${this.dynamicTasks.length} dynamic tasks ready. Suite packaged for interactive preview, ZIP export, and MCP coding agent tools.`
     });
 
     const interimContent: GeneratedContent = {

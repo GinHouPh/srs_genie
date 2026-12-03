@@ -58,3 +58,21 @@ updated: YYYY-MM-DD
 |--------|-----------------|
 | [Entity name] | `pending` · `active` · `cancelled` · `completed` |
 | [Entity name] | `draft` · `published` · `archived` |
+
+---
+
+## Spec-system terms
+
+| Term | Meaning |
+|---|---|
+| Tier | A layer of spec documents (0–5) |
+| Profile | Project size: Light / Standard / Deep |
+| Mode | Plan / Build / Release |
+| Gate | A human decision point (G1–G4) |
+| Slice | A user-visible capability cut through all layers |
+| Baseline | An approved, tagged plan (`baseline/vN`) |
+| Claim | The branch `claim/TASK-NNN`; its existence means the task is taken |
+| Evidence file | `state/completed/TASK-NNN.md`; its presence on `main` means the task is done |
+| Lane | A group of tasks owned by one module, parallel to other lanes |
+| Spike | A time-boxed experiment answering one uncertainty |
+

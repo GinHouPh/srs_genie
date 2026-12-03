@@ -204,7 +204,7 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({
             }`}
           >
             <FolderTree className="w-4 h-4 mr-2" />
-            .specs Suite ({Object.keys(specs).length || 33} Files)
+            .specs Suite ({Object.keys(specs).length || 61} Files)
           </button>
 
           {content.strategicPlans && Object.keys(content.strategicPlans).length > 0 && (
@@ -1180,7 +1180,7 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({
               Delete Specification?
             </h3>
             <p className="font-body text-xs text-muted mb-6">
-              Are you sure? All {Object.keys(specs).length || 33} canonical specification files for <strong className="text-white">"{content.projectMeta?.projectName || 'this project'}"</strong> will be permanently removed.
+              Are you sure? All {Object.keys(specs).length || 61} canonical specification files for <strong className="text-white">"{content.projectMeta?.projectName || 'this project'}"</strong> will be permanently removed.
             </p>
 
             <div className="flex justify-end gap-3">
