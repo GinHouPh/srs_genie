@@ -350,12 +350,25 @@ export const WizardForm: React.FC<WizardFormProps> = ({
   } | null>(null);
   const [lastSavedTime, setLastSavedTime] = useState<string | null>(null);
 
-  const availableModels = saasStore.getAvailableModels();
+  const [availableModels, setAvailableModels] = useState(() => saasStore.getAvailableModels());
   const defaultModel = saasStore.getDefaultModel();
   const [selectedModelId, setSelectedModelId] = useState<string>(
     initialSession?.selectedModelId ||
       (typeof defaultModel === 'string' ? defaultModel : (defaultModel as any)?.id || 'gemini-2.5-flash')
   );
+
+  useEffect(() => {
+    const syncModels = () => {
+      const next = saasStore.getAvailableModels();
+      setAvailableModels(next);
+      if (next.length > 0 && !next.some(m => m.id === selectedModelId)) {
+        const nextDef = saasStore.getDefaultModel();
+        setSelectedModelId(next.some(m => m.id === nextDef) ? nextDef : next[0].id);
+      }
+    };
+    syncModels();
+    return saasStore.subscribe(syncModels);
+  }, [selectedModelId]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);

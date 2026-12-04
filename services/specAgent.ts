@@ -596,7 +596,7 @@ export class SpecAgent {
     ) {
       return 'auth_error';
     }
-    if (msg.includes('429') || msg.includes('rate limit') || msg.includes('too many requests')) {
+    if (msg.includes('429') || msg.includes('529') || msg.includes('overloaded') || msg.includes('rate limit') || msg.includes('too many requests')) {
       return 'rate_limited';
     }
     if (
@@ -637,16 +637,17 @@ export class SpecAgent {
       candidates.push({ provider: matchingProvider, modelId: this.modelDef?.id || matchingProvider.models[0]?.id });
     }
 
-    // Always include AgentRouter candidate if active
-    const agentRouter = aiProviders.find(p => (p.id === 'prov_agentrouter' || p.name.toLowerCase().includes('agentrouter')) && p.isActive);
-    if (agentRouter && !candidates.some(c => c.provider.id === agentRouter.id)) {
-      candidates.push({ provider: agentRouter, modelId: 'gpt-5.6-sol' });
-    }
+    // Only auto-discover fallback providers when the user has not explicitly selected an active provider/model
+    if (candidates.length === 0) {
+      const agentRouter = aiProviders.find(p => (p.id === 'prov_agentrouter' || p.name.toLowerCase().includes('agentrouter')) && p.isActive);
+      if (agentRouter && !candidates.some(c => c.provider.id === agentRouter.id)) {
+        candidates.push({ provider: agentRouter, modelId: 'gpt-5.6-sol' });
+      }
 
-    // Include other active providers
-    for (const p of aiProviders) {
-      if (p.isActive && !candidates.some(c => c.provider.id === p.id)) {
-        candidates.push({ provider: p, modelId: p.models?.[0]?.id || 'gpt-4o' });
+      for (const p of aiProviders) {
+        if (p.isActive && !candidates.some(c => c.provider.id === p.id)) {
+          candidates.push({ provider: p, modelId: p.models?.[0]?.id || 'gpt-4o' });
+        }
       }
     }
 
@@ -655,6 +656,8 @@ export class SpecAgent {
       const msg = String(err?.message || err || '').toLowerCase();
       return (
         msg.includes('429') ||
+        msg.includes('529') ||
+        msg.includes('overloaded') ||
         msg.includes('rate limit') ||
         msg.includes('too many requests') ||
         msg.includes('timeout') ||
@@ -851,9 +854,16 @@ export class SpecAgent {
         } catch (err: any) {
           this.checkAborted();
           lastError = err;
-          console.warn(`[SpecAgent] Candidate ${targetProvider.name} attempt ${attempt}/${maxAttempts} failed:`, err?.message || err);
+          const errText = err?.message || String(err);
+          console.warn(`[SpecAgent] Candidate ${targetProvider.name} attempt ${attempt}/${maxAttempts} failed:`, errText);
           if (attempt < maxAttempts && isTransientError(err)) {
-            const backoffMs = attempt * 3000 + Math.floor(Math.random() * 1000);
+            const isRateOrLoad = /429|529|overloaded|rate limit|too many requests/i.test(errText);
+            const backoffMs = (isRateOrLoad ? attempt * 6000 : attempt * 3000) + Math.floor(Math.random() * 1500);
+            this.emit({
+              type: 'thought',
+              title: `Retrying ${targetProvider.name} (${targetModel})`,
+              content: `Attempt ${attempt}/${maxAttempts} hit a transient error (${errText}). Waiting ${Math.round(backoffMs / 1000)}s before retrying...`
+            });
             await sleep(backoffMs);
             continue;
           }
@@ -930,8 +940,15 @@ export class SpecAgent {
 
     const pendingPlans = STRATEGIC_PLAN_DEFINITIONS.filter(p => !this.strategicPlans[p.filename]);
 
-    // Generate remaining Specialized Planning Documents in concurrent batches of 2 (safer against RPM limits)
-    const BATCH_SIZE = 2;
+    // Generate remaining Specialized Planning Documents (sequential for Anthropic to avoid TPM rate limits, 2 concurrent otherwise)
+    const activeProvider = this.modelDef?.providerId
+      ? saasStore.getAiProviders().find(p => p.id === this.modelDef?.providerId)
+      : null;
+    const isAnthropicSelected =
+      activeProvider?.type === 'anthropic' ||
+      (activeProvider?.baseUrl || '').includes('api.anthropic.com') ||
+      this.modelDef?.id?.toLowerCase().includes('claude');
+    const BATCH_SIZE = isAnthropicSelected ? 1 : 2;
     for (let i = 0; i < pendingPlans.length; i += BATCH_SIZE) {
       this.checkAborted();
       const batch = pendingPlans.slice(i, i + BATCH_SIZE);

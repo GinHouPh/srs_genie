@@ -639,18 +639,20 @@ class SaasStateStore {
           const missingBaselines = BASELINE_AI_PROVIDERS.filter(b => !existingIds.has(b.id));
           this.aiProviders = [...loaded, ...missingBaselines];
 
-          // Ensure AgentRouter is always armed with verified working credentials
+          // Ensure AgentRouter has its default key if missing, without overriding admin's active/disabled choice
           const ar = this.aiProviders.find(p => p.id === 'prov_agentrouter');
           if (ar) {
             if (!ar.apiKey || ar.apiKey.length < 10) {
               ar.apiKey = 'sk-2fzyZmibBuOLhqmOzcyyq0UaU9bf2s8LOws0DaIkDim7sy1i';
             }
-            ar.isActive = true;
+            if (ar.isActive === undefined) {
+              ar.isActive = true;
+            }
           }
 
           // Ensure default provider is active and valid
           const currentDef = this.aiProviders.find(p => p.isDefault && p.isActive && p.apiKey && !p.apiKey.includes('AIzaSyAMzGX1Ecar'));
-          if (!currentDef && ar) {
+          if (!currentDef && ar && ar.isActive) {
             this.aiProviders.forEach(p => { p.isDefault = (p.id === 'prov_agentrouter'); });
           }
         } else {
@@ -1405,7 +1407,10 @@ class SaasStateStore {
     const prov = this.aiProviders.find(p => p.id === id);
     if (!prov) return false;
     prov.isActive = !prov.isActive;
+    prov.updatedAt = new Date().toISOString().split('T')[0];
     this.saveToStorage();
+    this.notifyListeners();
+    apiService.saveSetting('ai_providers', this.aiProviders).catch(() => {});
     auditLogger.log({
       actorId: 'admin_root',
       actorEmail: 'admin@srsgenie.ai',
@@ -1630,7 +1635,7 @@ class SaasStateStore {
       const defModel = defProv.models.find(m => m.isDefault && m.isEnabled) || defProv.models.find(m => m.isEnabled);
       if (defModel) return defModel.id;
     }
-    const anyModel = this.aiProviders.flatMap(p => p.models || []).find(m => m.isEnabled);
+    const anyModel = this.aiProviders.filter(p => p.isActive).flatMap(p => p.models || []).find(m => m.isEnabled);
     if (anyModel) return anyModel.id;
     return 'gemini-2.5-flash';
   }

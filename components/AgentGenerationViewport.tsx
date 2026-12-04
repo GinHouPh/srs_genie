@@ -67,7 +67,15 @@ export const AgentGenerationViewport: React.FC<AgentGenerationViewportProps> = (
     if (selectedModelId) setResumeModelId(selectedModelId);
   }, [selectedModelId]);
 
-  const availableModels = saasStore.getAvailableModels().filter(m => m.isProviderActive);
+  const [availableModels, setAvailableModels] = useState(() =>
+    saasStore.getAvailableModels().filter(m => m.isProviderActive)
+  );
+
+  useEffect(() => {
+    const sync = () => setAvailableModels(saasStore.getAvailableModels().filter(m => m.isProviderActive));
+    sync();
+    return saasStore.subscribe(sync);
+  }, []);
 
   // Timer
   useEffect(() => {
