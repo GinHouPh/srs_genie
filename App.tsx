@@ -182,7 +182,7 @@ export default function App() {
     { id: 'intake', name: 'Form Intake & Requirements Consolidation', description: 'Consolidate 15-section questionnaire', status: 'completed' },
     { id: 'strategic_planning', name: '9 Staging Plans Synthesis', description: 'Agent drafts Parent Project Plan, PRD, designs, architecture, tech specs, roadmap, risk, QA, deploy', status: 'pending' },
     { id: 'reading_specs', name: 'Reading .specs Architecture & Rules', description: 'Agent inspects multi-agent hierarchy, AGENTS.md & cascade rules', status: 'pending' },
-    { id: 'updating_specs', name: 'Compiling 33 .specs & Multi-Agent Suite', description: 'Agent derives dynamic tasks, coordination manifests & updates canonical specs', status: 'pending' },
+    { id: 'updating_specs', name: 'Compiling system2specs v2.0.0 .specs Suite', description: 'Agent derives dynamic tasks, coordination manifests & updates canonical specs', status: 'pending' },
     { id: 'finalizing', name: 'Verification & Package Finalization', description: 'Package .specs suite for download and MCP', status: 'pending' }
   ];
 
@@ -532,7 +532,7 @@ export default function App() {
         { id: 'intake', name: 'Form Intake & Requirements Consolidation', description: 'Consolidate 15-section questionnaire', status: 'completed' },
         { id: 'strategic_planning', name: '9 Staging Plans Synthesis', description: 'Agent drafts Parent Project Plan, PRD, designs, architecture, tech specs, roadmap, risk, QA, deploy', status: 'in_progress' },
         { id: 'reading_specs', name: 'Reading .specs Architecture & Rules', description: 'Agent inspects multi-agent hierarchy, AGENTS.md & cascade rules', status: 'pending' },
-        { id: 'updating_specs', name: 'Compiling 33 .specs & Multi-Agent Suite', description: 'Agent derives dynamic tasks, coordination manifests & updates canonical specs', status: 'pending' },
+        { id: 'updating_specs', name: 'Compiling system2specs v2.0.0 .specs Suite', description: 'Agent derives dynamic tasks, coordination manifests & updates canonical specs', status: 'pending' },
         { id: 'finalizing', name: 'Verification & Package Finalization', description: 'Package .specs suite for download and MCP', status: 'pending' }
       ],
       currentPhaseId: 'strategic_planning',

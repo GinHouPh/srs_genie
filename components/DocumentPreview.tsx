@@ -514,9 +514,14 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({
                         >
                           <span className="truncate flex items-center gap-1.5">
                             <span>{file.path}</span>
-                            {file.path === 'AGENTS.md' && (
+                            {(file.path === 'AGENTS.md' || file.path === 'CLAUDE.md') && (
                               <span className="px-1 py-0.2 bg-accent/20 text-accent text-[8px] font-mono border border-accent/40 rounded-sm">
                                 ROOT
+                              </span>
+                            )}
+                            {file.path.startsWith('.github/') && (
+                              <span className="px-1 py-0.2 bg-accent/20 text-accent text-[8px] font-mono border border-accent/40 rounded-sm">
+                                CI
                               </span>
                             )}
                           </span>
@@ -536,7 +541,11 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({
                 <div className="flex items-center gap-2">
                   <FileCode className="w-4 h-4 text-accent" />
                   <span className="text-white font-semibold">
-                    {selectedFilePath === 'AGENTS.md' ? 'AGENTS.md (Root Universal Manifest)' : `.specs/${selectedFilePath}`}
+                    {selectedFilePath === 'AGENTS.md'
+                      ? 'AGENTS.md (Root Universal Manifest)'
+                      : selectedFilePath === 'CLAUDE.md' || selectedFilePath.startsWith('.github/')
+                        ? selectedFilePath
+                        : `.specs/${selectedFilePath}`}
                   </span>
                   {isEditing && (
                     <span className="badge--on text-[9px]">
@@ -699,13 +708,13 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({
                       </h3>
                     </div>
                     <span className="badge--on text-[10px] font-mono self-start sm:self-auto">
-                      Synchronized with .specs/coordination/task_board.md
+                      system2specs v2.0.0 · specs.sh &amp; claim/TASK-NNN
                     </span>
                   </div>
                   <p className="font-body text-xs text-muted leading-relaxed">
-                    Extracted from <code className="text-white bg-box px-1.5 py-0.5 font-mono">.specs/execution/tasks.md</code>. 
+                    Task definitions live in <code className="text-white bg-box px-1.5 py-0.5 font-mono">.specs/execution/tasks.md</code> and derived snapshots in <code className="text-white bg-box px-1.5 py-0.5 font-mono">.specs/coordination/task_board.md</code>. 
                     Every atomic task defines strict file boundaries (<code className="text-accent font-mono">INCLUDED</code> vs <code className="text-rose-400 font-mono">EXCLUDED</code>), 
-                    required agent capabilities, and evidence-based verification targets for concurrent, conflict-free AI execution across Git worktrees.
+                    <code className="text-white bg-box px-1 py-0.5 font-mono">Execution mode</code>, <code className="text-white bg-box px-1 py-0.5 font-mono">Tests first</code>, and <code className="text-white bg-box px-1 py-0.5 font-mono">Done when</code> verification targets for concurrent AI execution across Git worktrees.
                   </p>
                 </div>
 
@@ -1071,7 +1080,7 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({
                 <pre className="p-6 bg-box border border-line text-xs font-mono text-body whitespace-pre-wrap leading-relaxed overflow-x-auto">
                   {selectedIdeRule === 'agents_md' ? (specs['AGENTS.md'] || ideRules.agentRules) :
                    selectedIdeRule === 'cursor' ? ideRules.cursorRules :
-                   selectedIdeRule === 'claude' ? ideRules.claudeMd :
+                   selectedIdeRule === 'claude' ? (specs['CLAUDE.md'] || ideRules.claudeMd) :
                    selectedIdeRule === 'windsurf' ? ideRules.windsurfRules :
                    ideRules.agentRules}
                 </pre>

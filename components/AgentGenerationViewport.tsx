@@ -295,7 +295,7 @@ export const AgentGenerationViewport: React.FC<AgentGenerationViewportProps> = (
           {/* System 2 Canonical Specs Compilation Matrix */}
           <div className="bg-box border border-line p-3 flex-1 min-h-0 flex flex-col overflow-hidden">
             <div className="font-display text-xs text-muted uppercase tracking-wider mb-2 flex items-center justify-between">
-              <span>System 2 .specs Hierarchy</span>
+              <span>system2specs v2.0.0 Hierarchy</span>
               <span className="text-[10px] text-accent font-mono">{createdFiles.size} / {totalSpecFiles} Compiled</span>
             </div>
             <div className="flex-1 overflow-y-auto space-y-2 pr-1 font-mono text-xs custom-scrollbar">

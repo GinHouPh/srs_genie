@@ -288,14 +288,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 Root & Entry
               </div>
               <h3 className="font-display text-lg font-semibold text-white tracking-[0.06em] uppercase mb-2">
-                Universal Manifest & Runbook
+                Universal Manifests & CI
               </h3>
               <p className="font-body text-xs text-muted leading-relaxed">
-                Contains <code className="text-white font-mono">AGENTS.md</code> and <code className="text-white font-mono">_index.md</code>. Core operating directives, fast bootstrap scripts, cascading regeneration rules, and multi-agent session protocols.
+                Contains <code className="text-white font-mono">AGENTS.md</code>, <code className="text-white font-mono">CLAUDE.md</code>, <code className="text-white font-mono">_index.md</code>, and <code className="text-white font-mono">specs-check.yml</code>. Mode detection, golden rules, profile selection, and cascade regeneration.
               </p>
             </div>
             <div className="mt-4 pt-4 border-t border-line text-xs font-mono text-muted">
-              AGENTS.md · .specs/_index.md
+              AGENTS.md · CLAUDE.md · .specs/_index.md
             </div>
           </div>
 
@@ -308,10 +308,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 Tiers 0 & 1
               </div>
               <h3 className="font-display text-lg font-semibold text-white tracking-[0.06em] uppercase mb-2">
-                Foundation & Business Rules
+                Foundation, Discovery & Domain
               </h3>
               <p className="font-body text-xs text-muted leading-relaxed">
-                Contains <code className="text-white font-mono">brief.md</code>, <code className="text-white font-mono">glossary.md</code>, <code className="text-white font-mono">user_stories.md</code>, and <code className="text-white font-mono">domain_rules.md</code>. Strict DDD invariants, non-negotiables, and Gherkin user scenarios.
+                Contains <code className="text-white font-mono">brief.md</code>, <code className="text-white font-mono">assumptions.md</code>, <code className="text-white font-mono">risks.md</code>, <code className="text-white font-mono">capabilities.md</code>, <code className="text-white font-mono">user_stories.md</code>, <code className="text-white font-mono">domain_rules.md</code>, and <code className="text-white font-mono">nfr.md</code>.
               </p>
             </div>
             <div className="mt-4 pt-4 border-t border-line text-xs font-mono text-muted">
@@ -331,7 +331,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 Architecture & Contracts
               </h3>
               <p className="font-body text-xs text-muted leading-relaxed">
-                Contains <code className="text-white font-mono">system_design.md</code>, <code className="text-white font-mono">data_model.md</code>, <code className="text-white font-mono">security_model.md</code>, and machine-verifiable REST/SQL schemas in <code className="text-white font-mono">contracts/</code>.
+                Contains <code className="text-white font-mono">system_design.md</code>, <code className="text-white font-mono">module_map.md</code>, <code className="text-white font-mono">data_model.md</code>, <code className="text-white font-mono">security_model.md</code>, and REST/SQL/UI/Design System contracts in <code className="text-white font-mono">contracts/</code>.
               </p>
             </div>
             <div className="mt-4 pt-4 border-t border-line text-xs font-mono text-muted">
@@ -345,17 +345,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <Terminal className="w-5 h-5" />
               </div>
               <div className="font-display text-xs uppercase tracking-[0.2em] text-accent font-semibold mb-1">
-                Tier 4
+                Tier 4 & Operations
               </div>
               <h3 className="font-display text-lg font-semibold text-white tracking-[0.06em] uppercase mb-2">
-                Implementation Standards
+                Implementation & Operations
               </h3>
               <p className="font-body text-xs text-muted leading-relaxed">
-                Contains complete guides for <code className="text-white font-mono">backend</code>, <code className="text-white font-mono">frontend</code>, <code className="text-white font-mono">infrastructure</code>, testing matrices, and TypeScript coding conventions with strict lint gates.
+                Contains <code className="text-white font-mono">backend</code>, <code className="text-white font-mono">frontend</code>, <code className="text-white font-mono">infrastructure</code>, testing & coding standards, plus <code className="text-white font-mono">release_plan.md</code>, <code className="text-white font-mono">runbook.md</code>, and <code className="text-white font-mono">handoff.md</code>.
               </p>
             </div>
             <div className="mt-4 pt-4 border-t border-line text-xs font-mono text-muted">
-              implementation/
+              implementation/ · operations/
             </div>
           </div>
 
@@ -365,17 +365,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <Cpu className="w-5 h-5" />
               </div>
               <div className="font-display text-xs uppercase tracking-[0.2em] text-accent font-semibold mb-1">
-                Coordination
+                Coordination & Tools
               </div>
               <h3 className="font-display text-lg font-semibold text-white tracking-[0.06em] uppercase mb-2">
-                Multi-Agent Coordination & Leases
+                Atomic Claims & specs.sh CLI
               </h3>
               <p className="font-body text-xs text-muted leading-relaxed">
-                Contains <code className="text-white font-mono">protocol.md</code>, <code className="text-white font-mono">task_board.md</code>, and <code className="text-white font-mono">agent_registry.md</code>. Distributed lease claiming, Git worktree isolation, and collision-free session ledgers.
+                Git-native <code className="text-white font-mono">claim/TASK-NNN</code> branches, per-session files in <code className="text-white font-mono">sessions/</code>, derived <code className="text-white font-mono">task_board.md</code>, and zero-dependency <code className="text-white font-mono">tools/specs.sh</code>.
               </p>
             </div>
             <div className="mt-4 pt-4 border-t border-line text-xs font-mono text-muted">
-              coordination/task_board.md
+              coordination/ · tools/specs.sh
             </div>
           </div>
 
@@ -385,17 +385,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <Sparkles className="w-5 h-5" />
               </div>
               <div className="font-display text-xs uppercase tracking-[0.2em] text-accent font-semibold mb-1">
-                Runbooks & State
+                Pipeline, Runbooks & State
               </div>
               <h3 className="font-display text-lg font-semibold text-white tracking-[0.06em] uppercase mb-2">
-                Autonomous Runbooks & ADRs
+                Planning Gates, SOPs & Evidence
               </h3>
               <p className="font-body text-xs text-muted leading-relaxed">
-                Contains 6 standardized agent SOPs (<code className="text-white font-mono">onboarding.md</code>, <code className="text-white font-mono">lifecycle.md</code>, <code className="text-white font-mono">verification.md</code>) plus append-only Architectural Decision Records in <code className="text-white font-mono">decisions_log.md</code>.
+                10 runbooks (<code className="text-white font-mono">planning_pipeline.md</code> P0–P7, <code className="text-white font-mono">human_gates.md</code> G1–G4, <code className="text-white font-mono">verification.md</code>) plus <code className="text-white font-mono">decisions_log.md</code>, <code className="text-white font-mono">change_requests.md</code>, and <code className="text-white font-mono">completed/</code>.
               </p>
             </div>
             <div className="mt-4 pt-4 border-t border-line text-xs font-mono text-muted">
-              agents/ · state/decisions_log.md
+              agents/ · state/
             </div>
           </div>
         </div>
