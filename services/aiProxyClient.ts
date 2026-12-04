@@ -92,8 +92,17 @@ export async function probeAiProviderConnection(
     }
 
     const isOllama = provider.type === 'ollama';
-    const baseUrl = (provider.baseUrl || (isOllama ? 'http://localhost:11434' : 'https://api.openai.com/v1')).replace(/\/+$/, '');
-    const modelId = overrideModelId || provider.models?.[0]?.id || (provider.type === 'google' ? 'gemini-2.5-flash' : 'gpt-4o');
+    const isAnthropicType = provider.type === 'anthropic';
+    const defaultBaseUrl = isOllama
+      ? 'http://localhost:11434'
+      : isAnthropicType
+        ? 'https://api.anthropic.com/v1'
+        : 'https://api.openai.com/v1';
+    const baseUrl = (provider.baseUrl || defaultBaseUrl).replace(/\/+$/, '');
+    const modelId =
+      overrideModelId ||
+      provider.models?.[0]?.id ||
+      (provider.type === 'google' ? 'gemini-2.5-flash' : isAnthropicType ? 'claude-3-7-sonnet-latest' : 'gpt-4o');
 
     if (!activeKey && !isOllama && !provider.baseUrl) {
       return {
@@ -160,7 +169,48 @@ export async function probeAiProviderConnection(
       }
     }
 
-    // --- OpenAI / NVIDIA NIM / Anthropic / Custom Probe ---
+    // --- Anthropic Claude Probe ---
+    const isAnthropic = baseUrl.includes('api.anthropic.com') || (provider.type === 'anthropic' && !provider.baseUrl);
+    if (isAnthropic) {
+      if (!activeKey) {
+        return { success: false, message: 'Anthropic API key is missing or not configured.' };
+      }
+      const messagesEndpoint = baseUrl.endsWith('/v1') ? `${baseUrl}/messages` : `${baseUrl}/v1/messages`;
+      const res = await fetchAiProxy(messagesEndpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': activeKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: {
+          model: modelId,
+          max_tokens: 16,
+          messages: [
+            { role: 'user', content: 'Ping test: respond with "OK"' }
+          ]
+        }
+      });
+
+      const latencyMs = Date.now() - startTime;
+      if (res.ok) {
+        return {
+          success: true,
+          message: `Live Connection Verified: Endpoint reachable, 200 OK (${modelId} responded in ${latencyMs}ms)`,
+          latencyMs
+        };
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        const errMsg = errData.error?.message || errData.message || res.statusText || `HTTP ${res.status}`;
+        return {
+          success: false,
+          message: `Inference Failed (HTTP ${res.status}): ${errMsg}`
+        };
+      }
+    }
+
+    // --- OpenAI / NVIDIA NIM / Custom Probe ---
     const headers: Record<string, string> = {
       'Content-Type': 'application/json'
     };
@@ -173,8 +223,7 @@ export async function probeAiProviderConnection(
       messages: [
         { role: 'user', content: 'Ping test: respond with "OK"' }
       ],
-      max_tokens: 16,
-      temperature: 0.1
+      max_tokens: 16
     };
 
     const targetEndpoint = `${baseUrl}/chat/completions`;

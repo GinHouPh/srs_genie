@@ -705,21 +705,58 @@ export class SpecAgent {
             }
           }
 
-          // Route to AgentRouter or OpenAI-compatible
-          const rawBaseUrl = (targetProvider.baseUrl || 'https://api.openai.com/v1').replace(/\/+$/, '');
+          // Route to Anthropic, AgentRouter, or OpenAI-compatible
+          const defaultBaseUrl = targetProvider.type === 'anthropic' ? 'https://api.anthropic.com/v1' : 'https://api.openai.com/v1';
+          const rawBaseUrl = (targetProvider.baseUrl || defaultBaseUrl).replace(/\/+$/, '');
+          const isAnthropic = rawBaseUrl.includes('api.anthropic.com') || (targetProvider.type === 'anthropic' && !targetProvider.baseUrl);
           const isAgentRouter = rawBaseUrl.includes('agentrouter') || targetProvider.name.toLowerCase().includes('agentrouter');
 
-          const headers: Record<string, string> = {
-            'Content-Type': 'application/json'
-          };
-          if (activeKey && activeKey !== 'ollama-local') {
-            headers['Authorization'] = `Bearer ${activeKey}`;
-          }
-          if (isAgentRouter) {
-            headers['Originator'] = 'codex_cli_rs';
-          }
+          if (isAnthropic) {
+            const messagesEndpoint = rawBaseUrl.endsWith('/v1') ? `${rawBaseUrl}/messages` : `${rawBaseUrl}/v1/messages`;
+            const res = await fetchAiProxy(messagesEndpoint, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-api-key': activeKey,
+                'anthropic-version': '2023-06-01',
+                'anthropic-dangerous-direct-browser-access': 'true'
+              },
+              body: {
+                model: targetModel,
+                max_tokens: 8192,
+                system: SPEC_AGENT_SYSTEM_DIRECTIVE,
+                messages: [
+                  { role: 'user', content: prompt }
+                ]
+              },
+              signal: AbortSignal.timeout(180000)
+            });
 
-          if (isAgentRouter) {
+            if (res.ok) {
+              const data = await res.json();
+              const text = data.content?.[0]?.text || '';
+              if (text.trim().length > 50) {
+                this.totalInputTokens += data.usage?.input_tokens || Math.round(prompt.length / 4);
+                this.totalOutputTokens += data.usage?.output_tokens || Math.round(text.length / 4);
+                return text;
+              }
+            } else {
+              const errData = await res.json().catch(() => ({}));
+              const errMsg = errData.error?.message || errData.message || res.statusText || `HTTP ${res.status}`;
+              throw new Error(`${targetProvider.name} (${targetModel}) HTTP ${res.status}: ${errMsg}`);
+            }
+          } else {
+            const headers: Record<string, string> = {
+              'Content-Type': 'application/json'
+            };
+            if (activeKey && activeKey !== 'ollama-local') {
+              headers['Authorization'] = `Bearer ${activeKey}`;
+            }
+            if (isAgentRouter) {
+              headers['Originator'] = 'codex_cli_rs';
+            }
+
+            if (isAgentRouter) {
             const timeoutMs = (targetModel.includes('6.1') || targetModel.includes('astra')) ? 420000 : 360000;
             const res = await fetchAiProxy(`${rawBaseUrl}/responses`, {
               method: 'POST',
@@ -809,6 +846,7 @@ export class SpecAgent {
               const errMsg = errData.error?.message || errData.message || res.statusText || `HTTP ${res.status}`;
               throw new Error(`${targetProvider.name} (${targetModel}) HTTP ${res.status}: ${errMsg}`);
             }
+          }
           }
         } catch (err: any) {
           this.checkAborted();

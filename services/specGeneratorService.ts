@@ -787,8 +787,10 @@ Format in clean, structured Markdown.`;
           draft = res.text;
         }
       } else {
-        // OpenAI-compatible / AgentRouter / Ollama / Custom API
-        const rawBaseUrl = (targetProvider.baseUrl || 'https://api.openai.com/v1').replace(/\/+$/, '');
+        // Anthropic / OpenAI-compatible / AgentRouter / Ollama / Custom API
+        const defaultBaseUrl = providerType === 'anthropic' ? 'https://api.anthropic.com/v1' : 'https://api.openai.com/v1';
+        const rawBaseUrl = (targetProvider.baseUrl || defaultBaseUrl).replace(/\/+$/, '');
+        const isAnthropic = rawBaseUrl.includes('api.anthropic.com') || (providerType === 'anthropic' && !targetProvider.baseUrl);
         const isAgentRouter = rawBaseUrl.includes('agentrouter') || targetProvider.name.toLowerCase().includes('agentrouter');
 
         const headers: Record<string, string> = {
@@ -801,7 +803,36 @@ Format in clean, structured Markdown.`;
           headers['Originator'] = 'codex_cli_rs';
         }
 
-        if (isAgentRouter) {
+        if (isAnthropic) {
+          const messagesEndpoint = rawBaseUrl.endsWith('/v1') ? `${rawBaseUrl}/messages` : `${rawBaseUrl}/v1/messages`;
+          const res = await fetchAiProxy(messagesEndpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-api-key': activeKey,
+              'anthropic-version': '2023-06-01',
+              'anthropic-dangerous-direct-browser-access': 'true'
+            },
+            body: {
+              model: targetModel,
+              max_tokens: 8192,
+              system: 'You are a World-Class Principal Enterprise Software Architect.',
+              messages: [
+                { role: 'user', content: prompt }
+              ]
+            },
+            signal: AbortSignal.timeout(180000)
+          });
+
+          if (res.ok) {
+            const data = await res.json();
+            draft = data.content?.[0]?.text || '';
+          } else {
+            const errJson = await res.json().catch(() => ({}));
+            const errMsg = errJson.error?.message || errJson.message || `HTTP ${res.status}`;
+            throw new Error(errMsg);
+          }
+        } else if (isAgentRouter) {
           // AgentRouter uses the OpenAI Responses API (/v1/responses)
           const requestBody: any = {
             model: targetModel,
