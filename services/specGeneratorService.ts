@@ -826,7 +826,12 @@ Format in clean, structured Markdown.`;
 
           if (res.ok) {
             const data = await res.json();
-            draft = data.content?.[0]?.text || '';
+            draft = Array.isArray(data.content)
+              ? data.content
+                  .filter((block: any) => block && block.type === 'text' && typeof block.text === 'string')
+                  .map((block: any) => block.text)
+                  .join('\n')
+              : '';
           } else {
             const errJson = await res.json().catch(() => ({}));
             const errMsg = errJson.error?.message || errJson.message || `HTTP ${res.status}`;

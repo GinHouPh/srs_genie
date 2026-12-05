@@ -66,15 +66,45 @@ export const Dashboard: React.FC<DashboardProps> = ({
       setSessions([]);
       return;
     }
-    const resumable = sessionStore
+    const completedProjectIds = new Set(
+      projectStore
+        .getAllProjects(user)
+        .filter(p => p.status === 'generated')
+        .map(p => p.id)
+    );
+
+    const rawSessions = sessionStore
       .getSessions(user.id)
-      .filter(
-        s =>
-          s.appState === AppState.WIZARD ||
-          s.appState === AppState.RESULT ||
-          s.appState === AppState.GENERATING ||
-          s.appState === AppState.MCP_HUB
-      );
+      .filter(s => {
+        const hasUnsaved = Boolean(
+          s.previewState?.unsavedEdits && Object.keys(s.previewState.unsavedEdits).length > 0
+        );
+        const hasFormData = Boolean(s.formData && Object.keys(s.formData).length > 0);
+
+        if (s.appState === AppState.RESULT) {
+          return hasUnsaved;
+        }
+        if (s.appState === AppState.WIZARD) {
+          // Hide empty "Untitled Project" wizard shells that were never filled out
+          if (!hasFormData && (!s.projectName || s.projectName === 'Untitled Project')) {
+            return false;
+          }
+          return !s.projectId || !completedProjectIds.has(s.projectId) || hasUnsaved;
+        }
+        if (s.appState === AppState.GENERATING) {
+          return !s.projectId || !completedProjectIds.has(s.projectId);
+        }
+        return false;
+      });
+
+    // Deduplicate sessions pointing to the same projectId (keep most recent / pinned, which is already sorted first)
+    const seenProjectIds = new Set<string>();
+    const resumable = rawSessions.filter(s => {
+      if (!s.projectId) return true;
+      if (seenProjectIds.has(s.projectId)) return false;
+      seenProjectIds.add(s.projectId);
+      return true;
+    });
     setSessions(resumable);
   };
 

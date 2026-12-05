@@ -79,9 +79,14 @@ function validateMermaidBlock(file: string, blockIndex: number, rawBlock: string
     };
   }
 
+  // Strip erDiagram cardinality markers (||--o{, }o--||, |{, }|) so relationship notation isn't counted as unclosed braces
+  const braceScanSource = /^erDiagram\b/i.test(trimmed)
+    ? trimmed.replace(/[o|]\{|\}[o|]/g, '')
+    : trimmed;
+
   let braceBalance = 0;
   let quoteCount = 0;
-  for (const ch of trimmed) {
+  for (const ch of braceScanSource) {
     if (ch === '{') braceBalance++;
     else if (ch === '}') braceBalance--;
     else if (ch === '"') quoteCount++;

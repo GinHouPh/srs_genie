@@ -596,8 +596,17 @@ export class SpecAgent {
     ) {
       return 'auth_error';
     }
-    if (msg.includes('429') || msg.includes('529') || msg.includes('overloaded') || msg.includes('rate limit') || msg.includes('too many requests')) {
+    if (
+      msg.includes('429') ||
+      msg.includes('529') ||
+      msg.includes('overloaded') ||
+      msg.includes('rate limit') ||
+      msg.includes('too many requests')
+    ) {
       return 'rate_limited';
+    }
+    if (msg.includes('empty text') || msg.includes('stop_reason: max_tokens')) {
+      return 'network_error';
     }
     if (
       msg.includes('timeout') ||
@@ -726,23 +735,31 @@ export class SpecAgent {
               },
               body: {
                 model: targetModel,
-                max_tokens: 8192,
+                max_tokens: 32768,
                 system: SPEC_AGENT_SYSTEM_DIRECTIVE,
                 messages: [
                   { role: 'user', content: prompt }
                 ]
               },
-              signal: AbortSignal.timeout(180000)
+              signal: AbortSignal.timeout(300000)
             });
 
             if (res.ok) {
               const data = await res.json();
-              const text = data.content?.[0]?.text || '';
+              this.totalInputTokens += data.usage?.input_tokens || Math.round(prompt.length / 4);
+              const text = Array.isArray(data.content)
+                ? data.content
+                    .filter((block: any) => block && block.type === 'text' && typeof block.text === 'string')
+                    .map((block: any) => block.text)
+                    .join('\n')
+                : '';
+              this.totalOutputTokens += data.usage?.output_tokens || Math.round(text.length / 4);
               if (text.trim().length > 50) {
-                this.totalInputTokens += data.usage?.input_tokens || Math.round(prompt.length / 4);
-                this.totalOutputTokens += data.usage?.output_tokens || Math.round(text.length / 4);
                 return text;
               }
+              throw new Error(
+                `${targetProvider.name} (${targetModel}) returned empty text (${text.trim().length} chars, stop_reason: ${data.stop_reason || 'unknown'}).`
+              );
             } else {
               const errData = await res.json().catch(() => ({}));
               const errMsg = errData.error?.message || errData.message || res.statusText || `HTTP ${res.status}`;
@@ -833,7 +850,7 @@ export class SpecAgent {
                 max_tokens: 8192,
                 temperature: 0.2
               },
-              signal: AbortSignal.timeout(180000)
+              signal: AbortSignal.timeout(300000)
             });
 
             if (res.ok) {
@@ -1234,7 +1251,14 @@ Include the application route/screen table (route, component/screen, role, layou
 
     try {
       const raw = await this.executeModelPrompt(prompt);
-      if (!raw || raw.length < 200) return;
+      if (!raw || raw.length < 200) {
+        this.emit({
+          type: 'thought',
+          title: 'Domain .specs Contract Synthesis Returned Insufficient Output',
+          content: `Model returned ${raw ? raw.length : 0} characters for domain contracts; falling back to base templates for missing sections.`
+        });
+        return;
+      }
 
       const extractTag = (tag: string): string | undefined => {
         const match = raw.match(new RegExp(`<${tag}>([\\s\\S]*?)<\\/${tag}>`, 'i'));
@@ -1248,9 +1272,34 @@ Include the application route/screen table (route, component/screen, role, layou
         apiContracts: extractTag('API_CONTRACTS'),
         uiContracts: extractTag('UI_CONTRACTS')
       };
+
+      const missingTags = (
+        [
+          ['DATA_MODEL', this.domainSpecsOverrides.dataModel],
+          ['DATABASE_SCHEMA', this.domainSpecsOverrides.databaseSchema],
+          ['API_CONTRACTS', this.domainSpecsOverrides.apiContracts],
+          ['UI_CONTRACTS', this.domainSpecsOverrides.uiContracts]
+        ] as const
+      )
+        .filter(([, val]) => !val)
+        .map(([name]) => name);
+
+      if (missingTags.length > 0) {
+        this.emit({
+          type: 'thought',
+          title: 'Partial Domain .specs Contracts Synthesized',
+          content: `Missing or truncated XML sections (${missingTags.join(', ')}). Base template sections will be used for those files.`
+        });
+      }
     } catch (err: any) {
       if (err instanceof SpecGenerationPausedError) throw err;
-      console.warn('[SpecAgent] Domain .specs contract synthesis skipped:', err?.message || err);
+      const errMsg = err?.message || String(err);
+      console.warn('[SpecAgent] Domain .specs contract synthesis skipped:', errMsg);
+      this.emit({
+        type: 'thought',
+        title: 'Domain .specs Contract Synthesis Failed',
+        content: `Could not synthesize domain-specific SQL/API/UI contracts (${errMsg}). Falling back to base templates.`
+      });
     }
   }
 

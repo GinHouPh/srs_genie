@@ -126,8 +126,6 @@ export function buildStrategicPlanPrompt(
   const title = plan?.title || 'Technical Plan';
 
   return `
-${SPEC_AGENT_SYSTEM_DIRECTIVE}
-
 Act as the ${role}.
 Synthesize the authoritative, production-ready document "${title}" (${plan?.filename}) for the project "${projectName}".
 

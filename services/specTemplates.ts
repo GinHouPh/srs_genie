@@ -163,7 +163,7 @@ export function buildCanonicalSpecsSuite(
   const aiSecurityModel = extractSectionFromDraft(draftText, ['security', 'access', 'rbac', 'permission']);
   const aiSystemDesign = extractSectionFromDraft(draftText, ['system', 'architecture', 'component', 'layer']);
   const aiDatabaseSchema = extractSectionFromDraft(draftText, ['database', 'schema', 'relational', 'ddl', 'migrations']);
-  const aiApiContracts = extractSectionFromDraft(draftText, ['api', 'endpoints', 'interface', 'contracts']);
+  const aiApiContracts = extractSectionFromDraft(draftText, ['api & integration', 'api contracts', 'rest api', 'endpoints']);
   const aiUiContracts = extractSectionFromDraft(draftText, ['ui', 'ux', 'frontend', 'route', 'components']);
   const aiTestingVerification = extractSectionFromDraft(draftText, ['verification', 'testing', 'quality', 'pyramid']);
 

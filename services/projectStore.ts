@@ -83,63 +83,23 @@ class ProjectStore {
           mappedServerProjects.push(existing ? { ...existing, ...mapped } : mapped);
         }
 
-        // Preserve any locally-created projects not yet on server (excluding the default starter seed)
+        // Preserve any locally-created projects not yet on server
         const serverIds = new Set(mappedServerProjects.map(p => p.id));
         const localOnly = this.projects.filter(p => !serverIds.has(p.id) && p.id !== 'proj_starter_1');
         this.projects = [...localOnly, ...mappedServerProjects];
-        localStorage.setItem(STORAGE_PROJECTS_KEY, JSON.stringify(this.projects));
-        this.notifyListeners();
-      } else if (this.projects.length === 0) {
-        // Server genuinely has 0 projects and localStorage is empty: seed starter locally without pushing to server
-        const starterProject = this.createStarterProject();
-        this.projects = [starterProject];
         localStorage.setItem(STORAGE_PROJECTS_KEY, JSON.stringify(this.projects));
         this.notifyListeners();
       }
     } catch {}
   }
 
-  private createStarterProject(): SavedProjectRecord {
-    const starterProject: SavedProjectRecord = {
-      id: 'proj_starter_1',
-      tenantId: 'tenant_master_001',
-      userId: 'admin_root',
-      name: 'NextGen SaaS Analytics',
-      version: '1.0.0',
-      status: 'generated',
-      lastModified: new Date(),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      formData: {
-        project_overview: {
-          project_name: 'NextGen SaaS Analytics',
-          industry: 'Marketing & Advertising',
-          project_type: 'New Product Development',
-          target_users: ['Management/Executives', 'Technical Users/Developers'],
-          expected_timeline: '3-4 months',
-          budget_range: '$25,000 - $50,000'
-        },
-        system_type: {
-          application_type: ['Web Application (Browser-based)', 'Mobile App - Cross-platform (iOS + Android)']
-        },
-        technical_requirements: {
-          frontend_stack: 'React 19 / TypeScript / Tailwind CSS',
-          backend_stack: 'Node.js / Express TypeScript',
-          database_preference: 'PostgreSQL 16 + Redis'
-        }
-      }
-    };
-    starterProject.specsHierarchy = synthesizeSpecsSuite(starterProject);
-    return starterProject;
-  }
-
   private loadFromStorage() {
     try {
       const stored = localStorage.getItem(STORAGE_PROJECTS_KEY);
       if (stored) {
-        this.projects = JSON.parse(stored);
+        const parsed = JSON.parse(stored);
+        this.projects = Array.isArray(parsed) ? parsed.filter((p: any) => p?.id !== 'proj_starter_1') : [];
       } else {
-        // Defer starter seeding until syncFromServer() confirms the server has no projects
         this.projects = [];
       }
     } catch (e) {
@@ -311,6 +271,7 @@ class ProjectStore {
       ...project,
       userId,
       tenantId,
+      status: 'generated',
       lastModified: new Date(),
       updatedAt: now,
       createdAt: existingIdx >= 0 ? this.projects[existingIdx].createdAt : now,
