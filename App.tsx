@@ -9,7 +9,7 @@ import { AdminConsole } from './components/admin/AdminConsole';
 import { McpHub } from './components/McpHub';
 import { ClientBillingPage } from './components/ClientBillingPage';
 import { UserProfilePage } from './components/UserProfilePage';
-import { AppState, ProjectInput, GeneratedContent, User, SubscriptionTier, GenerationProgressState, GenerationPhase, GenerationPhaseId, ProjectSession, PreviewSessionState, SRSFormData, GenerationCheckpoint } from './types';
+import { AppState, ProjectInput, GeneratedContent, User, SubscriptionTier, GenerationProgressState, GenerationPhase, GenerationPhaseId, ProjectSession, PreviewSessionState, SRSFormData, GenerationCheckpoint, GateDecisionRecord } from './types';
 import { generateComprehensiveSpecPackage, downloadSpecsZip } from './services/specGeneratorService';
 import { SpecGenerationPausedError } from './services/specAgent';
 import { AgentGenerationViewport } from './components/AgentGenerationViewport';
@@ -507,6 +507,7 @@ export default function App() {
           ...resumeCp,
           wasInterrupted: true,
           pauseReason: undefined,
+          pendingGate: undefined,
           errorMessage: undefined,
           lastUpdatedAt: new Date().toISOString()
         }
@@ -514,6 +515,7 @@ export default function App() {
           currentPhaseId: 'strategic_planning',
           completedPhases: ['intake'],
           completedStrategicPlans: {},
+          resolvedGates: {},
           filesGeneratedCount: 0,
           tasksExtractedCount: 0,
           inputTokens: 0,
@@ -571,6 +573,8 @@ export default function App() {
       isComplete: false,
       isPaused: false,
       pauseReason: undefined,
+      pendingGate: undefined,
+      resolvedGates: initialCheckpoint.resolvedGates || {},
       error: undefined
     });
 
@@ -714,6 +718,7 @@ export default function App() {
         liveCheckpoint = {
           ...liveCheckpoint,
           pauseReason: err.pauseReason,
+          pendingGate: err.pendingGate ?? liveCheckpoint.pendingGate,
           errorMessage: err.message,
           wasInterrupted: true,
           lastUpdatedAt: new Date().toISOString()
@@ -728,10 +733,12 @@ export default function App() {
           ...prev,
           isPaused: true,
           pauseReason: err.pauseReason,
+          pendingGate: err.pendingGate ?? liveCheckpoint.pendingGate,
+          resolvedGates: liveCheckpoint.resolvedGates,
           error: err.message,
           failedPlanFiles: liveCheckpoint.failedPlans,
           phases: prev.phases.map(p =>
-            p.id === prev.currentPhaseId && err.pauseReason !== 'user_paused'
+            p.id === prev.currentPhaseId && err.pauseReason !== 'user_paused' && err.pauseReason !== 'human_gate'
               ? { ...p, status: 'failed' as const }
               : p
           )
@@ -776,6 +783,47 @@ export default function App() {
     handleFormSubmit(inputToUse, overrideModelId || activeModelId, {
       resumeCheckpoint: cp,
       forceDeterministicRemaining: forceDeterministic,
+      targetSessionId: activeSession?.sessionId
+    });
+  };
+
+  const handleSubmitGateDecision = (decision: GateDecisionRecord) => {
+    if (!user) return;
+    const cp = activeSession?.generationCheckpoint || interruptedSession?.generationCheckpoint;
+    const inputToUse: ProjectInput | null =
+      activeGenerationInputRef.current ||
+      (activeSession?.formData
+        ? {
+            id: activeSession.projectId || activeProjectId || `proj_${Date.now()}`,
+            name: activeSession.projectName || activeProjectName || 'Untitled Project',
+            version: '1.0.0',
+            lastModified: new Date(),
+            status: 'draft',
+            formData: activeSession.formData,
+            tenantId: user.tenantId,
+            userId: user.id
+          }
+        : null);
+
+    if (!inputToUse || !cp) {
+      setError('Cannot resume from gate: checkpoint context was not found.');
+      setAppState(AppState.DASHBOARD);
+      return;
+    }
+
+    const updatedCheckpoint: GenerationCheckpoint = {
+      ...cp,
+      pendingGate: undefined,
+      pauseReason: undefined,
+      resolvedGates: {
+        ...(cp.resolvedGates || {}),
+        [decision.gateId]: decision
+      },
+      lastUpdatedAt: new Date().toISOString()
+    };
+
+    handleFormSubmit(inputToUse, activeModelId, {
+      resumeCheckpoint: updatedCheckpoint,
       targetSessionId: activeSession?.sessionId
     });
   };
@@ -1094,6 +1142,7 @@ export default function App() {
               onOpenMcpHub={() => setAppState(AppState.MCP_HUB)}
               onPause={handlePauseGeneration}
               onResume={handleResumeGeneration}
+              onSubmitGateDecision={handleSubmitGateDecision}
               onCancel={handleBackToDash}
             />
           </div>

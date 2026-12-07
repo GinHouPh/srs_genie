@@ -3,8 +3,10 @@ import { MarkdownViewer } from './MarkdownViewer';
 import {
   GenerationProgressState,
   AgentLogEntry,
-  VibeTask
+  VibeTask,
+  GateDecisionRecord
 } from '../types';
+import { HumanGateModal } from './HumanGateModal';
 import {
   Terminal,
   Cpu,
@@ -40,6 +42,7 @@ interface AgentGenerationViewportProps {
   onOpenMcpHub: () => void;
   onPause?: () => void;
   onResume?: (overrideModelId?: string, forceDeterministic?: boolean) => void;
+  onSubmitGateDecision?: (decision: GateDecisionRecord) => void;
   onCancel?: () => void;
 }
 
@@ -53,6 +56,7 @@ export const AgentGenerationViewport: React.FC<AgentGenerationViewportProps> = (
   onOpenMcpHub,
   onPause,
   onResume,
+  onSubmitGateDecision,
   onCancel
 }) => {
   const [activeTab, setActiveTab] = useState<'stream' | 'plans' | 'draft' | 'tasks'>('stream');
@@ -149,9 +153,11 @@ export const AgentGenerationViewport: React.FC<AgentGenerationViewportProps> = (
               }>
                 {progressState.isComplete
                   ? 'Synthesis Complete'
+                  : progressState.isPaused && progressState.pauseReason === 'human_gate'
+                  ? `Awaiting Human Gate ${progressState.pendingGate?.gateId || ''}`
                   : progressState.isPaused
                   ? `Paused (${progressState.pauseReason?.replace('_', ' ') || 'checkpoint saved'})`
-                  : 'Autonomous Spec Generation in Progress'}
+                  : 'Spec Generation in Progress (G0 → P7)'}
               </span>
             </div>
           </div>
@@ -196,8 +202,18 @@ export const AgentGenerationViewport: React.FC<AgentGenerationViewportProps> = (
         </div>
       </div>
 
+      {/* Interactive Human & AI Gate Modal */}
+      {progressState.isPaused && progressState.pauseReason === 'human_gate' && progressState.pendingGate && onSubmitGateDecision && (
+        <HumanGateModal
+          projectName={projectName}
+          gateRequest={progressState.pendingGate}
+          onSubmitDecision={onSubmitGateDecision}
+          onSaveAndExit={onCancel}
+        />
+      )}
+
       {/* Paused / Quota Recovery Banner */}
-      {progressState.isPaused && !progressState.isComplete && (
+      {progressState.isPaused && !progressState.isComplete && progressState.pauseReason !== 'human_gate' && (
         <div className="bg-amber-500/10 border border-amber-500/50 p-4 mb-3 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />

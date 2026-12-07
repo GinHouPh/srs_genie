@@ -1,4 +1,4 @@
-import { ProjectInput, VibeTask } from '../types';
+import { DomainSpecsOverrides, ProjectInput, SRSFormData, VibeTask } from '../types';
 import { cloneSpecsTemplateForProject } from './specsTemplateRepository';
 
 /**
@@ -91,11 +91,50 @@ export function getIndustryGlossary(industry: string): { term: string; definitio
   ];
 }
 
-export interface DomainSpecsOverrides {
-  dataModel?: string;
-  databaseSchema?: string;
-  apiContracts?: string;
-  uiContracts?: string;
+/**
+ * Detects whether the project has a user-facing UI based on system_type and frontend_stack.
+ */
+export function detectHasUi(fd: SRSFormData): boolean {
+  const rawTypes = fd['system_type']?.['application_type'];
+  const typesList = Array.isArray(rawTypes)
+    ? rawTypes.map(t => String(t).toLowerCase())
+    : rawTypes
+    ? [String(rawTypes).toLowerCase()]
+    : [];
+
+  if (typesList.length === 0) return true;
+  const uiIndicators = ['web', 'mobile', 'desktop', 'pwa', 'frontend', 'portal', 'saas', 'dashboard', 'app'];
+  const hasExplicitUiType = typesList.some(t => uiIndicators.some(ind => t.includes(ind)));
+  if (hasExplicitUiType) return true;
+
+  const headlessOnly = typesList.every(t =>
+    t.includes('api only') || t.includes('backend') || t.includes('cli') || t.includes('worker') || t.includes('microservice')
+  );
+  return !headlessOnly;
+}
+
+/**
+ * Scores the 6 system2specs profile factors (0-2 each) to determine Light | Standard | Deep.
+ */
+export function detectProjectProfile(fd: SRSFormData): 'Light' | 'Standard' | 'Deep' {
+  let score = 0;
+  const appTypes = Array.isArray(fd['system_type']?.['application_type']) ? fd['system_type']!['application_type'] as string[] : [];
+  const compliance = Array.isArray(fd['security']?.['compliance_standards']) ? fd['security']!['compliance_standards'] as string[] : [];
+  const ecom = Array.isArray(fd['core_features']?.['ecommerce_features']) ? fd['core_features']!['ecommerce_features'] as string[] : [];
+  const userMgmt = Array.isArray(fd['core_features']?.['user_management']) ? fd['core_features']!['user_management'] as string[] : [];
+
+  if (appTypes.length > 1) score += 2;
+  else if (appTypes.length === 1) score += 1;
+  if (compliance.length >= 2) score += 2;
+  else if (compliance.length === 1) score += 1;
+  if (ecom.length > 0) score += 2;
+  if (userMgmt.length >= 2) score += 1;
+  if ((fd['project_overview']?.['project_summary'] as string || '').length > 500) score += 1;
+  if (fd['deployment']?.['cloud_provider']) score += 1;
+
+  if (score <= 3) return 'Light';
+  if (score <= 7) return 'Standard';
+  return 'Deep';
 }
 
 /**
@@ -156,6 +195,16 @@ export function buildCanonicalSpecsSuite(
   const cachingStrategy = (fd['technical_requirements']?.['caching_strategy'] as string) || 'Redis L2 Cache with Cache-Aside Strategy';
 
   const dateStr = new Date().toISOString().split('T')[0];
+  const hasUi = domainOverrides?.hasUi ?? detectHasUi(fd);
+  const profile = domainOverrides?.profile ?? detectProjectProfile(fd);
+  const plans = domainOverrides?.strategicPlans || {};
+  const prdPlan = plans['PRD.md'] || '';
+  const archPlan = plans['architecture.md'] || '';
+  const techPlan = plans['tech_spec.md'] || '';
+  const riskPlan = plans['risk_management.md'] || '';
+  const roadmapPlan = plans['roadmap_resourceplan.md'] || '';
+  const deployPlan = plans['deployment_releaseplan.md'] || '';
+  const designsPlan = plans['designs.md'] || '';
 
   // Extract sections from frontier AI draft if available
   const aiExecutiveVision = extractSectionFromDraft(draftText, ['executive', 'vision', 'scope', 'architecture classification']);
@@ -845,8 +894,9 @@ CREATE TRIGGER trg_resources_updated BEFORE UPDATE ON domain_resources FOR EACH 
 ${aiDatabaseSchema ? `\n---\n\n## Frontier Model DDL Migrations\n\n${aiDatabaseSchema}\n` : ''}
 `);
 
-  // 11. contracts/ui_contracts.md
-  recordFile('contracts/ui_contracts.md', 'Tier 3', 'UI Component & State Contracts', domainOverrides?.uiContracts
+  // 11. contracts/ui_contracts.md (if UI)
+  if (hasUi) {
+    recordFile('contracts/ui_contracts.md', 'Tier 3', 'UI Component & State Contracts', domainOverrides?.uiContracts
     ? `---
 tier: 3
 role: ui-contracts
@@ -894,6 +944,7 @@ updated: ${dateStr}
 
 ${aiUiContracts ? `\n---\n\n## Frontier Model UI Specifications\n\n${aiUiContracts}\n` : ''}
 `);
+  }
 
   // 12. implementation/backend_guide.md
   recordFile('implementation/backend_guide.md', 'Tier 4', 'Backend Engineering Guide', `---
@@ -956,8 +1007,9 @@ export class ResourceService {
 \`\`\`
 `);
 
-  // 13. implementation/frontend_guide.md
-  recordFile('implementation/frontend_guide.md', 'Tier 4', 'Frontend Engineering Guide', `---
+  // 13. implementation/frontend_guide.md (if UI)
+  if (hasUi) {
+    recordFile('implementation/frontend_guide.md', 'Tier 4', 'Frontend Engineering Guide', `---
 tier: 4
 role: frontend-guide
 depends-on: contracts/ui_contracts.md
@@ -975,6 +1027,7 @@ updated: ${dateStr}
   - \`useSpecStream()\`: Streams live AI progress events during specification compilation.
 - **Accessibility:** Meets WCAG 2.1 AA standards; keyboard navigable with full ARIA attributes.
 `);
+  }
 
   // 14. implementation/infrastructure.md
   recordFile('implementation/infrastructure.md', 'Tier 4', 'Infrastructure & Deployment', `---
@@ -1313,7 +1366,7 @@ updated: ${dateStr}
 
 **Phase:** \`building\`  <!-- planning | building | releasing | maintaining -->
 **Planning stage:** P7 — Baseline ready  <!-- P0..P7; only meaningful while Phase = planning -->
-**Project profile:** \`Standard\`  <!-- Light | Standard | Deep, set in P0, see foundation/brief.md -->
+**Project profile:** \`${profile}\`  <!-- Light | Standard | Deep, set in P0, see foundation/brief.md -->
 **Autonomy level:** \`A2\`  <!-- A1 guided | A2 gated (default) | A3 autonomous; see agents/human_gates.md -->
 **Active milestone:** \`Sprint 1 — MVP Foundation\`  <!-- see execution/milestones.md -->
 **Baseline:** \`baseline/v1\`  <!-- latest git tag baseline/vN, set at Gate G3 -->
@@ -1455,6 +1508,16 @@ updated: ${dateStr}
 **Decision:** Expose a standardized MCP server endpoint delivering file contents and task checklists.
 **Consequences:** Autonomous agents can code continuously with live context sync.
 **Affects:** \`public/api/mcp.php\` · \`mcp/**\`
+${(() => {
+  const gates = Object.values(domainOverrides?.resolvedGates || {}).filter(Boolean);
+  if (gates.length === 0) return '';
+  return '\n---\n\n## Human & AI Gate Decisions (G1–G3)\n\n' + gates.map(g => {
+    const rows = Object.values(g!.answers)
+      .map(a => `- **${a.question}:** ${a.selectedLabels.join(', ')}${a.usedAgentChoice ? ' *(Agent Choice)*' : ' *(Human Choice)*'}`)
+      .join('\n');
+    return `### Gate ${g!.gateId} (Resolved ${g!.resolvedAt})\n${rows}`;
+  }).join('\n\n') + '\n';
+})()}
 `);
 
   // 32. state/known_issues.md
@@ -1469,6 +1532,278 @@ updated: ${dateStr}
 1. **Local Storage Capacity Limits:** When managing very large project suites (>5MB), local browser storage must synchronize with persistent PostgreSQL/SQLite storage.
 2. **Third-Party Payment Gateway Webhook Latency:** Payment webhooks may experience network jitter; idempotency keys and retry workers must process webhooks asynchronously.
 3. **Multi-Region Latency Optimization:** In v1, database traffic routes to a single primary region; multi-region read replicas are slated for v2.0.
+`);
+
+  // 33. P1 Discovery: foundation/assumptions.md, foundation/research.md, foundation/risks.md
+  const planAssumptions = extractSectionFromDraft(plans['project_plan.md'] || prdPlan, ['assumptions', 'dependencies', 'constraints']);
+  recordFile('foundation/assumptions.md', 'Tier 0', 'Assumptions & Open Questions', `---
+tier: 0
+role: assumptions-ledger
+depends-on: foundation/brief.md
+updated: ${dateStr}
+---
+
+# Assumptions & Open Questions: ${projectName}
+
+| ID | Assumption | Confidence | Impact if Wrong | Re-Check Phase |
+|:---|:---|:---|:---|:---|
+| A-001 | Target stack (${backend} · ${database}) satisfies expected concurrency and SLA targets | High | Requires horizontal read-replica or worker split | P5 (Spikes) |
+| A-002 | ${hasUi ? `Primary UI delivered via ${frontend} with responsive layout` : 'Headless API / service delivery with no end-user browser UI required'} | High | Affects frontend/UI contract scope | P2 / G1 |
+| A-003 | Compliance controls (${security}) can be enforced via standard RBAC, TLS 1.3, and audit logging | Medium | May require dedicated KMS or HSM isolation | P4 / G2 |
+| A-004 | Initial deployment targets ${hosting} within ${timeline} timeline and ${budget} budget | Medium | Requires phased MVP scope cut | P6 / G3 |
+${planAssumptions ? `\n---\n\n## Derived Plan Assumptions\n\n${planAssumptions}\n` : ''}`);
+
+  const planResearch = extractSectionFromDraft(archPlan || techPlan, ['stack', 'technology', 'build-vs-adopt', 'integrations', 'overview']);
+  recordFile('foundation/research.md', 'Tier 0', 'Discovery & Technical Research', `---
+tier: 0
+role: discovery-research
+depends-on: foundation/brief.md
+updated: ${dateStr}
+---
+
+# Discovery & Technical Research: ${projectName}
+
+- **Industry / Domain:** ${industry}
+- **Project Type:** ${projectType}
+- **Profile:** ${profile} (UI Surface: ${hasUi ? 'Enabled' : 'Headless / No UI'})
+- **Candidate Stack:** ${backend} · ${database}${hasUi ? ` · ${frontend}` : ''} · ${hosting}
+- **Architecture Pattern:** ${archPattern} (${apiStyle})
+${planResearch ? `\n---\n\n## Stack & Feasibility Findings\n\n${planResearch}\n` : ''}`);
+
+  const planRisks = extractSectionFromDraft(riskPlan, ['risk', 'threat', 'owasp', 'mitigation', 'failure']);
+  recordFile('foundation/risks.md', 'Tier 0', 'Risk Register', `---
+tier: 0
+role: risk-register
+depends-on: foundation/brief.md
+updated: ${dateStr}
+---
+
+# Risk Register: ${projectName}
+
+| ID | Risk | Likelihood | Impact | Mitigation | Owner Phase |
+|:---|:---|:---|:---|:---|:---|
+| R-001 | Tenant data leakage across shared database tables | Low | Critical | Enforce PostgreSQL Row-Level Security (RLS) and tenant middleware | P4 / Security |
+| R-002 | Third-party API / payment webhook delivery failures | Medium | High | Idempotency keys + exponential backoff DLQ workers | P5 / Spikes |
+| R-003 | Scope creep exceeding ${timeline} timeline | Medium | High | Enforce MoSCoW MVP boundaries and G1/G3 gates | P2 / P6 |
+${planRisks ? `\n---\n\n## Strategic Risk & Threat Synthesis\n\n${planRisks}\n` : ''}`);
+
+  // 34. P2 Product: domain/capabilities.md
+  const planCapabilities = extractSectionFromDraft(prdPlan, ['vision', 'scope', 'objectives', 'capabilities', 'features', 'functional']);
+  recordFile('domain/capabilities.md', 'Tier 1', 'Product Capabilities & Scope', `---
+tier: 1
+role: product-capabilities
+depends-on: foundation/brief.md
+triggers-regen: domain/user_stories.md · execution/milestones.md
+updated: ${dateStr}
+---
+
+# Product Capabilities & Scope: ${projectName}
+
+## 1. Objectives & MoSCoW Scope
+
+| ID | Capability | Priority | Target Users |
+|:---|:---|:---|:---|
+| CAP-001 | Identity, Authentication & Access Control (${userMgmt}) | Must | ${targetUsers} |
+| CAP-002 | Core ${industry} Domain Workflows & Persistence | Must | ${targetUsers} |
+| CAP-003 | Automated Billing & Settlement (${ecom}) | Should | Tenant Admin |
+| CAP-004 | Event Notifications & Audit Telemetry (${comms}) | Should | All Roles |
+${planCapabilities ? `\n---\n\n## PRD Capability Synthesis\n\n${planCapabilities}\n` : ''}`);
+
+  // 35. P3 Requirements: domain/workflows.md, domain/nfr.md
+  const planWorkflows = extractSectionFromDraft(prdPlan || techPlan, ['workflow', 'flow', 'state', 'journey', 'gherkin']);
+  recordFile('domain/workflows.md', 'Tier 1', 'Business Workflows & State Machines', `---
+tier: 1
+role: business-workflows
+depends-on: domain/capabilities.md · domain/user_stories.md
+updated: ${dateStr}
+---
+
+# Business Workflows & State Machines: ${projectName}
+
+\`\`\`mermaid
+stateDiagram-v2
+  [*] --> Draft
+  Draft --> Active : Validate & Submit
+  Active --> Completed : Execute Workflow
+  Active --> Failed : Validation / Integration Error
+  Failed --> Active : Retry with Idempotency Key
+  Completed --> [*]
+\`\`\`
+${planWorkflows ? `\n---\n\n## Domain Workflow Specifications\n\n${planWorkflows}\n` : ''}`);
+
+  const planNfr = extractSectionFromDraft(archPlan, ['non-functional', 'nfr', 'performance', 'scalability', 'availability', 'sla']);
+  recordFile('domain/nfr.md', 'Tier 1', 'Non-Functional Requirements', `---
+tier: 1
+role: non-functional-requirements
+depends-on: foundation/brief.md
+updated: ${dateStr}
+---
+
+# Non-Functional Requirements: ${projectName}
+
+| Category | Target Metric | Verification Method |
+|:---|:---|:---|
+| **API Latency** | P95 < 200ms, P99 < 500ms | Supertest / k6 load checks |
+| **Availability** | 99.9% uptime SLA | Container healthchecks + readiness probes |
+| **Security & Compliance** | ${security} | OWASP ZAP + RBAC integration tests |
+| **Recovery** | RPO < 5 min, RTO < 15 min | Automated DB backup & restore drill |
+| **Caching** | ${cachingStrategy} | Redis hit-ratio telemetry |
+${planNfr ? `\n---\n\n## Architecture NFR Synthesis\n\n${planNfr}\n` : ''}`);
+
+  // 36. P4 Architecture: architecture/module_map.md
+  recordFile('architecture/module_map.md', 'Tier 2', 'Module Map & Ownership Boundaries', `---
+tier: 2
+role: module-map
+depends-on: architecture/system_design.md
+updated: ${dateStr}
+---
+
+# Module Map & Dependency Boundaries: ${projectName}
+
+| Module | Owned Paths | Allowed Dependencies | Responsibility |
+|:---|:---|:---|:---|
+| \`auth\` | \`src/modules/auth/**\` | \`shared/database\`, \`shared/utils\` | Registration, JWT, refresh rotation, RBAC |
+| \`tenants\` | \`src/modules/tenants/**\` | \`shared/database\`, \`auth\` | Tenant isolation, RLS context |
+| \`core\` | \`src/modules/resources/**\` | \`shared/database\`, \`tenants\`, \`auth\` | Core ${industry} domain logic |
+| \`billing\` | \`src/modules/billing/**\` | \`core\`, \`tenants\` | Payments, invoices, webhooks |
+${hasUi ? `| \`frontend\` | \`src/pages/**\`, \`src/components/**\` | \`contracts/api_contracts.md\` | ${frontend} UI components & state |\n` : ''}`);
+
+  // 37. P5 De-risk: execution/spikes.md
+  recordFile('execution/spikes.md', 'Tier 5', 'Technical Spikes & De-risking', `---
+tier: 5
+role: technical-spikes
+depends-on: foundation/risks.md · architecture/system_design.md
+updated: ${dateStr}
+---
+
+# Technical Spikes & Walking Skeleton De-risking: ${projectName}
+
+| Spike ID | Unknown / Risk | Pass Criteria (Written Before Experiment) | Time-Box |
+|:---|:---|:---|:---|
+| SPK-001 | ${database} RLS + ${cachingStrategy} | Zero cross-tenant leakage under concurrent queries; P95 < 50ms | 4 hours |
+| SPK-002 | Walking Skeleton (${hasUi ? 'UI → API → DB' : 'API → DB → Worker'}) | Health endpoint returns 200 OK in CI container with passing smoke test | 4 hours |
+`);
+
+  // 38. P5b UI Contracts (only if hasUi)
+  if (hasUi) {
+    const planDesignSystem = extractSectionFromDraft(designsPlan, ['token', 'color', 'typography', 'design system', 'theme']);
+    recordFile('contracts/design_system.md', 'Tier 3', 'Design System Tokens & Accessibility', `---
+tier: 3
+role: design-system
+depends-on: architecture/system_design.md
+updated: ${dateStr}
+---
+
+# Design System: ${projectName}
+
+- **Stack:** ${frontend}
+- **Accessibility:** WCAG 2.1 AA contrast, keyboard navigation, ARIA labels
+${planDesignSystem ? `\n---\n\n## Design Tokens & Guidelines\n\n${planDesignSystem}\n` : ''}`);
+
+    const planUserFlows = extractSectionFromDraft(designsPlan || prdPlan, ['flow', 'journey', 'navigation', 'route', 'screen']);
+    recordFile('contracts/user_flows.md', 'Tier 3', 'User Flows & Screen Journeys', `---
+tier: 3
+role: user-flows
+depends-on: domain/user_stories.md · contracts/ui_contracts.md
+updated: ${dateStr}
+---
+
+# User Flows & Screen Journeys: ${projectName}
+
+1. **Onboarding & Authentication:** Landing → Sign Up / Login → Dashboard
+2. **Core Domain Workflow:** Dashboard → Create / Manage Resource → Validation & Persistence → Confirmation
+${planUserFlows ? `\n---\n\n## Detailed Screen Journeys\n\n${planUserFlows}\n` : ''}`);
+  } else {
+    delete files['contracts/ui_contracts.md'];
+    delete files['contracts/design_system.md'];
+    delete files['contracts/user_flows.md'];
+    delete files['implementation/frontend_guide.md'];
+  }
+
+  // 39. P6 Slice & Sequence: execution/milestones.md
+  const planMilestones = extractSectionFromDraft(roadmapPlan, ['milestone', 'sprint', 'phase', 'roadmap']);
+  recordFile('execution/milestones.md', 'Tier 5', 'Milestones & Vertical Slices', `---
+tier: 5
+role: milestones
+depends-on: domain/capabilities.md · execution/spikes.md
+updated: ${dateStr}
+---
+
+# Milestones & Vertical Slices: ${projectName}
+
+| Milestone | Scope | Task Count | Exit Criteria |
+|:---|:---|:---|:---|
+| **M0 — Walking Skeleton** | Repo setup, CI, DB schema, health check | ${dynamicTasks.filter(t => t.type === 'setup' || t.type === 'database').length} | End-to-end healthcheck green |
+| **M1 — Core Domain MVP** | Auth, RBAC, primary ${industry} workflows | ${dynamicTasks.filter(t => t.type === 'backend' || t.type === 'frontend').length} | Must-have stories pass acceptance tests |
+| **M2 — Hardening & Release** | QA automation, security, Docker/CI deploy | ${dynamicTasks.filter(t => t.type === 'testing' || t.type === 'deployment').length} | Zero critical defects; release gate G4 ready |
+${planMilestones ? `\n---\n\n## Roadmap Breakdown\n\n${planMilestones}\n` : ''}`);
+
+  // 40. P7 Validate: state/traceability.md (derived)
+  const traceRows = dynamicTasks.slice(0, 40).map(t =>
+    `| ${t.governs || 'CAP-001'} | ${t.id} (${t.title}) | ${(t.specRefs || []).join(', ') || 'architecture/system_design.md'} | ${t.verificationTarget || 'Tests pass'} |`
+  ).join('\n');
+  recordFile('state/traceability.md', 'State', 'Requirement-to-Task Traceability Matrix', `---
+tier: state
+role: traceability-matrix
+derived-from: domain/capabilities.md · domain/user_stories.md · execution/tasks.md
+updated: ${dateStr}
+---
+
+# Traceability Matrix (Derived): ${projectName}
+
+| Governed Requirement | Task | Spec Refs | Verification Target |
+|:---|:---|:---|:---|
+${traceRows || '| CAP-001 | TASK-001 | foundation/brief.md | Build & tests pass |'}
+`);
+
+  // 41. Release Mode operations files (populated from deployment_releaseplan.md)
+  const planRelease = extractSectionFromDraft(deployPlan, ['release', 'deploy', 'ci/cd', 'docker', 'rollback']);
+  recordFile('operations/release_plan.md', 'Operations', 'Release Readiness Plan', `---
+tier: operations
+role: release-plan
+updated: ${dateStr}
+---
+
+# Release Plan: ${projectName}
+
+- **Target Hosting:** ${hosting}
+- **Release Gate (G4):** All P7 checks green, CI/CD pipeline passing, rollback verified.
+${planRelease ? `\n---\n\n## Deployment & Release Strategy\n\n${planRelease}\n` : ''}`);
+
+  recordFile('operations/runbook.md', 'Operations', 'Operations & Incident Runbook', `---
+tier: operations
+role: runbook
+updated: ${dateStr}
+---
+
+# Operations Runbook: ${projectName}
+
+- **Health Check:** \`GET /api/health\` must return HTTP 200.
+- **Database:** ${database} automated backups prior to every schema migration.
+- **Rollback:** Revert container image tag and run down-migration only if schema-compatible.
+`);
+
+  recordFile('operations/handoff.md', 'Operations', 'Team & Agent Handoff', `---
+tier: operations
+role: handoff
+updated: ${dateStr}
+---
+
+# Handoff Guide: ${projectName}
+
+- **Profile:** ${profile} | **UI Surface:** ${hasUi ? 'Yes' : 'No'} | **Tasks:** ${dynamicTasks.length}
+- **Start Building:** Read \`AGENTS.md\`, \`_index.md\`, and run \`bash .specs/tools/specs.sh next\`.
+`);
+
+  recordFile('state/learning_log.md', 'State', 'Retrospective & Learning Log', `---
+tier: state
+role: learning-log
+updated: ${dateStr}
+---
+
+# Learning Log: ${projectName}
+
+- **Baseline Created:** ${dateStr} via sequential \`G0 → P0..P7\` pipeline.
 `);
 
   // Emit callbacks for all remaining system2specs v2.0.0 template files not explicitly overridden above

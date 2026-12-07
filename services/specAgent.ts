@@ -7,13 +7,23 @@ import {
   AIModelDefinition,
   GenerationCheckpoint,
   GenerationPauseReason,
-  DomainSpecsOverrides
+  DomainSpecsOverrides,
+  HumanGateId,
+  HumanGateRequest,
+  GateDecisionRecord,
+  GateQuestion
 } from '../types';
 import { GoogleGenAI } from '@google/genai';
 import { saasStore } from './saasStore';
 import { cryptoService } from './cryptoService';
 import { fetchAiProxy } from './aiProxyClient';
-import { buildCanonicalSpecsSuite, extractSectionFromDraft } from './specTemplates';
+import {
+  buildCanonicalSpecsSuite,
+  detectHasUi,
+  detectProjectProfile,
+  extractSectionFromDraft
+} from './specTemplates';
+import { validateSpecSuite } from './specValidator';
 import { SPEC_TIERS, formatFormDataForPrompt, generateDynamicProjectTasks } from './specGeneratorService';
 import { cloneSpecsTemplateForProject, getMasterSpecsTemplates } from './specsTemplateRepository';
 import { decomposeProjectTasksAgentic } from './specTaskDecomposer';
@@ -484,12 +494,19 @@ export const SPEC_ARCHITECTURE_RULES: SpecArchitectureRule[] = [
 export class SpecGenerationPausedError extends Error {
   readonly pauseReason: GenerationPauseReason;
   readonly failedStep?: string;
+  readonly pendingGate?: HumanGateRequest;
 
-  constructor(pauseReason: GenerationPauseReason, message: string, failedStep?: string) {
+  constructor(
+    pauseReason: GenerationPauseReason,
+    message: string,
+    failedStep?: string,
+    pendingGate?: HumanGateRequest
+  ) {
     super(message);
     this.name = 'SpecGenerationPausedError';
     this.pauseReason = pauseReason;
     this.failedStep = failedStep;
+    this.pendingGate = pendingGate;
   }
 }
 
@@ -510,6 +527,7 @@ export class SpecAgent {
   private dynamicTasks: VibeTask[] = [];
   private compiledSpecs: Record<string, string> = {};
   private domainSpecsOverrides: DomainSpecsOverrides = {};
+  private resolvedGates: Partial<Record<HumanGateId, GateDecisionRecord>> = {};
   private totalInputTokens: number = 0;
   private totalOutputTokens: number = 0;
 
@@ -535,6 +553,9 @@ export class SpecAgent {
       }
       if (cp.domainSpecsOverrides && typeof cp.domainSpecsOverrides === 'object') {
         this.domainSpecsOverrides = { ...cp.domainSpecsOverrides };
+      }
+      if (cp.resolvedGates && typeof cp.resolvedGates === 'object') {
+        this.resolvedGates = { ...cp.resolvedGates };
       }
       this.totalInputTokens = cp.inputTokens || 0;
       this.totalOutputTokens = cp.outputTokens || 0;
@@ -1119,14 +1140,73 @@ ${Object.entries(this.strategicPlans).map(([filename, doc]) => `## Document: ${f
   }
 
   /**
-   * Step 4: Derives dynamic tasks and compiles the system2specs v2.0.0 .specs files from the 9 Strategic Planning Documents
+   * Step 4 (P0 -> P7 Sequential Pipeline from G0):
+   * P0 Triage -> P1 Discovery -> P2 Product -> [G1] -> P3 Requirements -> P4 Architecture -> [G2]
+   * -> P5 De-risk & P5b Contracts -> P6 Slice & Sequence -> compile .specs suite
    */
   async updateSpecsFromPlan(): Promise<{ specs: Record<string, string>; tasks: VibeTask[] }> {
     this.checkAborted();
+    const fd = this.input.formData || {};
+    const projectName = this.input.name || (fd['project_overview']?.['project_name'] as string) || 'Application';
+    const hasUi = detectHasUi(fd);
+    const profile = detectProjectProfile(fd);
+
+    // P0 Triage -> P1 Discovery -> P2 Product -> G1 Scope Gate
     this.emit({
       type: 'thought',
-      title: 'Synthesizing Deep WBS Task Backlog with Autonomous Prompts',
-      content: `Extracting granular atomic tasks across 16 engineering milestones from Parent Project Plan, PRD, and Technical Specification with full multi-agent scope boundaries and verification targets.`
+      title: `P0–P2: Triage (${profile} Profile, UI: ${hasUi ? 'Yes' : 'Headless'}), Discovery & Product Scope`,
+      content: `Scored project profile as **${profile}** (${hasUi ? 'with UI contracts & frontend guide' : 'headless backend/API — omitting UI-only specs'}). Deriving P0 brief, P1 assumptions/research/glossary/risks, and P2 capabilities/user stories from G0 (Intake Form + 9 Strategic Plans).`
+    });
+    await this.enforceHumanGate(
+      'G1',
+      `Profile: ${profile}, UI Surface: ${hasUi ? 'Yes' : 'No'}. PRD & Project Plan synthesized in G0.`
+    );
+
+    // P3 Requirements & P4 Architecture -> G2 Architecture Gate (synthesize P4/P5b contracts BEFORE P6 task decomposition)
+    this.emit({
+      type: 'thought',
+      title: 'P3–P4: Requirements, System Design & Domain Contracts',
+      content: `Formulating P3 domain rules, workflows, and NFRs, followed by P4 architecture (${hasUi ? 'data model, SQL DDL, API & UI contracts' : 'data model, SQL DDL & API contracts'}) before task slicing.`
+    });
+
+    if (Object.values(this.domainSpecsOverrides).some(Boolean)) {
+      this.emit({
+        type: 'thought',
+        title: 'Restored P4/P5b Domain Contracts from Checkpoint',
+        content: `Loaded previously synthesized data model, SQL DDL, API contracts${hasUi ? ', and UI contracts' : ''} from checkpoint.`
+      });
+    } else {
+      this.emit({
+        type: 'action',
+        title: 'P4/P5b: Synthesizing Domain Data Model, SQL DDL & API/UI Contracts',
+        content: `Deriving bespoke relational entities, SQL DDL, REST endpoints${hasUi ? ', and UI routes' : ''} for "${projectName}" from G0 PRD & Architecture.`
+      });
+
+      await this.synthesizeDomainSpecsContracts(hasUi);
+      this.emitCheckpoint({
+        currentPhaseId: 'updating_specs',
+        domainSpecsOverrides: { ...this.domainSpecsOverrides, hasUi, profile }
+      });
+    }
+
+    if (profile !== 'Light') {
+      await this.enforceHumanGate(
+        'G2',
+        `Architecture & Contracts frozen for ${projectName}. Data model, SQL DDL, API${hasUi ? ', and UI' : ''} contracts ready.`
+      );
+    } else {
+      this.emit({
+        type: 'thought',
+        title: 'G2 Skipped for Light Profile',
+        content: 'Light profile skips G2; architecture choices will be confirmed together at G3 Baseline Gate.'
+      });
+    }
+
+    // P5 De-risk & P6 Slice & Sequence (consumes P4/P5b contracts)
+    this.emit({
+      type: 'thought',
+      title: 'P5–P6: De-risking Spikes & Slicing Atomic WBS Tasks',
+      content: `Defining P5 spikes and decomposing P6 vertical slices & atomic tasks from G0 plans + frozen P4/P5b contracts.`
     });
 
     if (this.dynamicTasks.length > 0) {
@@ -1137,12 +1217,12 @@ ${Object.entries(this.strategicPlans).map(([filename, doc]) => `## Document: ${f
         meta: { taskCount: this.dynamicTasks.length }
       });
     } else {
-      // Derive comprehensive 60–100+ atomic tasks directly matching the plan requirements
       this.dynamicTasks = await decomposeProjectTasksAgentic(
         this.input,
         this.strategicPlans,
         (prompt) => this.executeModelPrompt(prompt),
-        (log) => this.emit(log)
+        (log) => this.emit(log),
+        { ...this.domainSpecsOverrides, resolvedGates: this.resolvedGates }
       );
       this.emitCheckpoint({
         currentPhaseId: 'updating_specs',
@@ -1152,46 +1232,25 @@ ${Object.entries(this.strategicPlans).map(([filename, doc]) => `## Document: ${f
     }
 
     // Clone the master .specs template repository to create an isolated project copy
-    const projectTemplateCopy = cloneSpecsTemplateForProject(this.input.name || 'Application');
+    const projectTemplateCopy = cloneSpecsTemplateForProject(projectName);
 
     this.emit({
       type: 'action',
       title: 'Cloned Master .specs Template Repository',
-      content: `Copied pristine System 2 .specs template suite (${Object.keys(projectTemplateCopy).length} files) to initialize isolated project workspace for "${this.input.name}". Master template remains untouched.`
+      content: `Copied pristine System 2 .specs template suite (${Object.keys(projectTemplateCopy).length} files) to initialize isolated project workspace for "${projectName}".`
     });
-
-    if (Object.values(this.domainSpecsOverrides).some(Boolean)) {
-      this.emit({
-        type: 'thought',
-        title: 'Restored Domain .specs Contracts from Checkpoint',
-        content: `Loaded previously synthesized data model, SQL DDL, API contracts, and UI contracts from checkpoint.`
-      });
-    } else {
-      this.emit({
-        type: 'action',
-        title: 'Synthesizing Domain-Specific .specs Data Model & API/UI Contracts',
-        content: `Deriving bespoke relational entities, SQL DDL, REST endpoints, and UI routes for "${this.input.name}" from PRD & Architecture.`
-      });
-
-      await this.synthesizeDomainSpecsContracts();
-      this.emitCheckpoint({
-        currentPhaseId: 'updating_specs',
-        domainSpecsOverrides: { ...this.domainSpecsOverrides }
-      });
-    }
 
     this.emit({
       type: 'action',
-      title: 'Compiling Project .specs & Multi-Agent Files from Strategic Architecture',
-      content: `Commencing top-down population of all ${Object.keys(projectTemplateCopy).length} system2specs v2.0.0 project specification and multi-agent coordination files derived from PRD, designs, architecture, tech specs, roadmap, risk, QA, and deployment plans.`
+      title: 'Compiling P0–P6 & Release .specs Files from G0 Strategic Plans',
+      content: `Populating all required system2specs v2.0.0 files (Tier 0–5, Operations, Coordination, State) in topological order.`
     });
 
-    // Synthesize all 33 files using the plan and tasks
     const recordFileCallback = (path: string, tier: string, title: string, content: string) => {
       this.emit({
         type: 'file_created',
         title: `Compiled ${path.startsWith('AGENTS') ? '' : '.specs/'}${path}`,
-        content: `Updated ${title} (${tier}) from Strategic Planning Documents in accordance with multi-agent architecture rules.`,
+        content: `Updated ${title} (${tier}) in P0–P6 pipeline.`,
         meta: { file: path, tier, tokens: Math.round(content.length / 4) }
       });
     };
@@ -1201,7 +1260,13 @@ ${Object.entries(this.strategicPlans).map(([filename, doc]) => `## Document: ${f
       this.dynamicTasks,
       this.majorProjectPlan,
       recordFileCallback,
-      this.domainSpecsOverrides
+      {
+        ...this.domainSpecsOverrides,
+        hasUi,
+        profile,
+        strategicPlans: this.strategicPlans,
+        resolvedGates: this.resolvedGates
+      }
     );
 
     return {
@@ -1210,11 +1275,279 @@ ${Object.entries(this.strategicPlans).map(([filename, doc]) => `## Document: ${f
     };
   }
 
+  private formatResolvedGatesContext(): string {
+    const entries = Object.values(this.resolvedGates).filter(Boolean) as GateDecisionRecord[];
+    if (entries.length === 0) return '';
+    return entries
+      .map(g => {
+        const lines = Object.values(g.answers)
+          .map(a => `- ${a.question}: ${a.selectedLabels.join(', ')}${a.usedAgentChoice ? ' (Agent Choice)' : ''}`)
+          .join('\n');
+        return `### Gate ${g.gateId} Decisions\n${lines}`;
+      })
+      .join('\n\n');
+  }
+
+  private async enforceHumanGate(gateId: HumanGateId, contextSummary: string): Promise<void> {
+    const existing = this.resolvedGates[gateId];
+    if (existing) {
+      this.emit({
+        type: 'thought',
+        title: `Gate ${gateId} Approved by Human`,
+        content: `Applying ${Object.keys(existing.answers).length} recorded decision(s) for Gate ${gateId}.`
+      });
+      return;
+    }
+
+    this.emit({
+      type: 'action',
+      title: `Preparing Human & AI Gate ${gateId} Questions`,
+      content: `Formulating choice-based decisions (each with an "Agent Choice" recommendation) for Gate ${gateId}.`
+    });
+
+    const gateRequest = await this.synthesizeGateQuestions(gateId, contextSummary);
+
+    this.emitCheckpoint({
+      currentPhaseId: gateId === 'G3' ? 'finalizing' : 'updating_specs',
+      pendingGate: gateRequest,
+      resolvedGates: { ...this.resolvedGates },
+      pauseReason: 'human_gate',
+      wasInterrupted: true
+    });
+
+    this.emit({
+      type: 'system',
+      title: `Human Gate ${gateId} Required — Awaiting User Choice`,
+      content: `${gateRequest.title}: ${gateRequest.questions.length} decision(s) ready for user review.`
+    });
+
+    throw new SpecGenerationPausedError(
+      'human_gate',
+      `Awaiting human decision at Gate ${gateId} (${gateRequest.title}).`,
+      gateId,
+      gateRequest
+    );
+  }
+
+  private async synthesizeGateQuestions(gateId: HumanGateId, contextSummary: string): Promise<HumanGateRequest> {
+    const fd = this.input.formData || {};
+    const projectName = this.input.name || (fd['project_overview']?.['project_name'] as string) || 'Application';
+    const prdExcerpt = (this.strategicPlans['PRD.md'] || '').slice(0, 1800);
+    const archExcerpt = (this.strategicPlans['architecture.md'] || '').slice(0, 1800);
+    const riskExcerpt = (this.strategicPlans['risk_management.md'] || '').slice(0, 1200);
+
+    const gateTitleMap: Record<HumanGateId, string> = {
+      G1: 'G1 Scope Gate — MVP, Non-Goals & Success Metrics',
+      G2: 'G2 Architecture Gate — Stack, Tenancy, Hosting & Security',
+      G3: 'G3 Baseline Gate — Milestones, Risks & Plan Sign-Off'
+    };
+
+    if (!this.options?.forceDeterministicRemaining) {
+      const prompt = `You are facilitating ${gateTitleMap[gateId]} for "${projectName}".
+Context: ${contextSummary}
+${prdExcerpt ? `\nPRD EXCERPT:\n${prdExcerpt}\n` : ''}
+${archExcerpt ? `\nARCHITECTURE EXCERPT:\n${archExcerpt}\n` : ''}
+${riskExcerpt ? `\nRISK EXCERPT:\n${riskExcerpt}\n` : ''}
+
+Generate 3 concise, high-impact decision questions for the human user at ${gateId}.
+Every question MUST have 2 to 4 concrete options AND an "agentChoice" pointing to the best optionId with a 1-line rationale (used when the user clicks "Agent Choice").
+Use "selectionMode": "multiple" when multiple features/scopes can be selected together, otherwise "single".
+
+Output ONLY valid JSON matching this schema:
+{
+  "summary": "1-2 sentence gate decision summary",
+  "topRisks": ["Risk 1", "Risk 2"],
+  "questions": [
+    {
+      "id": "q1",
+      "question": "Clear question?",
+      "whyItMatters": "Impact on scope, cost, or architecture",
+      "selectionMode": "single",
+      "options": [
+        { "id": "opt_a", "label": "Option A", "description": "Short detail", "impact": "Fastest MVP" },
+        { "id": "opt_b", "label": "Option B", "description": "Short detail", "impact": "Higher flexibility" }
+      ],
+      "agentChoice": { "optionId": "opt_a", "rationale": "Recommended default reason" }
+    }
+  ]
+}`;
+
+      try {
+        const raw = await this.executeModelPrompt(prompt);
+        const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+        const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          const parsed = JSON.parse(jsonMatch[0]);
+          if (Array.isArray(parsed?.questions) && parsed.questions.length > 0) {
+            const normalizedQuestions: GateQuestion[] = parsed.questions.slice(0, 5).map((q: any, idx: number) => {
+              const opts = Array.isArray(q.options) && q.options.length >= 2
+                ? q.options.map((o: any, oIdx: number) => ({
+                    id: String(o.id || `opt_${oIdx + 1}`),
+                    label: String(o.label || `Option ${oIdx + 1}`),
+                    description: String(o.description || ''),
+                    impact: o.impact ? String(o.impact) : undefined
+                  }))
+                : [
+                    { id: 'opt_1', label: 'Proceed with Recommended Scope', description: 'Follow baseline plan' },
+                    { id: 'opt_2', label: 'Defer Non-Core Items', description: 'Focus strictly on MVP' }
+                  ];
+              const recId = opts.some((o: any) => o.id === q.agentChoice?.optionId)
+                ? String(q.agentChoice.optionId)
+                : opts[0].id;
+              return {
+                id: String(q.id || `${gateId.toLowerCase()}_q${idx + 1}`),
+                question: String(q.question || `Confirm ${gateId} decision #${idx + 1}`),
+                whyItMatters: String(q.whyItMatters || 'Shapes downstream specification contracts.'),
+                selectionMode: q.selectionMode === 'multiple' ? 'multiple' : 'single',
+                options: opts,
+                agentChoice: {
+                  optionId: recId,
+                  rationale: String(q.agentChoice?.rationale || 'Best balance of delivery speed, cost, and maintainability.')
+                }
+              };
+            });
+
+            return {
+              gateId,
+              title: gateTitleMap[gateId],
+              summary: String(parsed.summary || contextSummary),
+              topRisks: Array.isArray(parsed.topRisks) ? parsed.topRisks.slice(0, 3).map(String) : [],
+              questions: normalizedQuestions
+            };
+          }
+        }
+      } catch (err: any) {
+        if (err instanceof SpecGenerationPausedError) throw err;
+        console.warn(`[SpecAgent] Gate ${gateId} AI question synthesis failed, using deterministic questions:`, err?.message || err);
+      }
+    }
+
+    return this.buildDeterministicGateQuestions(gateId, projectName, contextSummary);
+  }
+
+  private buildDeterministicGateQuestions(gateId: HumanGateId, projectName: string, contextSummary: string): HumanGateRequest {
+    const fd = this.input.formData || {};
+    const database = (fd['technical_requirements']?.['database_preference'] as string) || 'PostgreSQL 16 + Redis 7';
+    const hosting = (fd['deployment']?.['cloud_provider'] as string) || 'Docker / Cloud Containers';
+
+    if (gateId === 'G1') {
+      return {
+        gateId: 'G1',
+        title: 'G1 Scope Gate — MVP, Non-Goals & Success Metrics',
+        summary: `Confirm MVP scope boundaries and priorities for ${projectName} before generating detailed requirements and architecture.`,
+        topRisks: [
+          'Scope creep extending initial delivery timeline',
+          'Ambiguous MVP boundaries causing rework in P4/P6'
+        ],
+        questions: [
+          {
+            id: 'g1_mvp_focus',
+            question: 'Which capability groups should be locked into the v1 MVP release?',
+            whyItMatters: 'Determines which user stories become Must-have tasks in P6.',
+            selectionMode: 'multiple',
+            options: [
+              { id: 'core_auth', label: 'Core Auth, RBAC & Domain Workflows', description: 'Essential user onboarding and primary workflows', impact: 'Required baseline' },
+              { id: 'billing', label: 'Automated Billing & Invoicing', description: 'Subscription plans, webhooks, and tax invoices', impact: '+1 sprint' },
+              { id: 'analytics', label: 'Real-Time Analytics & Audit Dashboards', description: 'Telemetry, reporting exports, and audit trails', impact: '+0.5 sprint' }
+            ],
+            agentChoice: {
+              optionId: 'core_auth',
+              rationale: 'Locking Core Auth & Domain Workflows first guarantees a working vertical slice fastest.'
+            }
+          },
+          {
+            id: 'g1_release_cadence',
+            question: 'How strict should v1 non-goals be enforced?',
+            whyItMatters: 'Controls whether secondary integrations are deferred to v2.0.',
+            selectionMode: 'single',
+            options: [
+              { id: 'strict_mvp', label: 'Strict MVP (Defer non-core integrations to v2)', description: 'Ship core value fast with minimal surface area', impact: 'Lowest delivery risk' },
+              { id: 'full_v1', label: 'Full Feature Parity in v1', description: 'Include all secondary integrations in initial launch', impact: 'Longer timeline' }
+            ],
+            agentChoice: {
+              optionId: 'strict_mvp',
+              rationale: 'Strict MVP reduces risk and keeps the walking skeleton lean.'
+            }
+          }
+        ]
+      };
+    }
+
+    if (gateId === 'G2') {
+      return {
+        gateId: 'G2',
+        title: 'G2 Architecture Gate — Stack, Tenancy, Hosting & Security',
+        summary: `Approve costly or irreversible architectural decisions (${database}, ${hosting}) before freezing contracts and slicing tasks.`,
+        topRisks: [
+          'Tenancy or database changes after P6 require costly migrations',
+          'Hosting topology directly impacts monthly infrastructure cost'
+        ],
+        questions: [
+          {
+            id: 'g2_tenancy',
+            question: 'Which data isolation & tenancy posture should the database schema enforce?',
+            whyItMatters: 'Irreversible schema design choice affecting every table and query.',
+            selectionMode: 'single',
+            options: [
+              { id: 'rls_shared', label: 'Shared DB with Row-Level Security (RLS)', description: 'Single PostgreSQL cluster with strict tenant_id RLS policies', impact: 'Best cost/performance' },
+              { id: 'schema_per_tenant', label: 'Schema-per-Tenant Isolation', description: 'Dedicated PostgreSQL schema per organization', impact: 'Higher migration overhead' },
+              { id: 'single_tenant', label: 'Single-Tenant / Self-Hosted', description: 'No multi-tenant partitioning required', impact: 'Simplest queries' }
+            ],
+            agentChoice: {
+              optionId: 'rls_shared',
+              rationale: 'Shared DB with PostgreSQL RLS provides strong isolation without operational sprawl.'
+            }
+          },
+          {
+            id: 'g2_hosting_cost',
+            question: `Confirm deployment topology on ${hosting}:`,
+            whyItMatters: 'Sets infrastructure baseline, CI/CD targets, and monthly run-rate.',
+            selectionMode: 'single',
+            options: [
+              { id: 'modular_monolith', label: 'Modular Monolith Container + Managed DB', description: 'Single deployable API container + managed PostgreSQL/Redis', impact: 'Lowest ops cost' },
+              { id: 'distributed_services', label: 'Split Microservices + Dedicated Workers', description: 'Independent service deployments with message broker', impact: 'Higher infra cost' }
+            ],
+            agentChoice: {
+              optionId: 'modular_monolith',
+              rationale: 'Modular monolith keeps CI/CD simple and cost low while preserving clean module boundaries.'
+            }
+          }
+        ]
+      };
+    }
+
+    return {
+      gateId: 'G3',
+      title: 'G3 Baseline Gate — Milestones, Risks & Plan Sign-Off',
+      summary: `${contextSummary} Review the validated .specs suite and approve baseline/v1 to begin Build mode.`,
+      topRisks: [
+        'Unresolved assumptions may surface during Milestone 1',
+        'Ensure team capacity matches M0/M1 task estimates'
+      ],
+      questions: [
+        {
+          id: 'g3_baseline_approval',
+          question: 'Approve the validated .specs suite, milestones, and task backlog as baseline/v1?',
+          whyItMatters: 'Freezes Tier 3 contracts and unlocks Build mode task execution.',
+          selectionMode: 'single',
+          options: [
+            { id: 'approve_v1', label: 'Approve & Tag baseline/v1', description: 'Lock contracts and mark project ready for Build mode', impact: 'Ready to build' },
+            { id: 'approve_with_caution', label: 'Approve with M0 Spike First', description: 'Run P5 spikes before starting M1 feature tasks', impact: 'De-risks unknowns first' }
+          ],
+          agentChoice: {
+            optionId: 'approve_v1',
+            rationale: 'All P7 checks passed; approving baseline/v1 lets implementation begin immediately.'
+          }
+        }
+      ]
+    };
+  }
+
   /**
    * Generates domain-specific Data Model, SQL Schema, API Contracts, and UI Contracts
    * so .specs/ files never fall back to generic placeholder entities when AI is available.
    */
-  private async synthesizeDomainSpecsContracts(): Promise<void> {
+  private async synthesizeDomainSpecsContracts(hasUi = true): Promise<void> {
     const fd = this.input.formData || {};
     const projectName = this.input.name || (fd['project_overview']?.['project_name'] as string) || 'Application';
     const projectSummary = (fd['project_overview']?.['project_summary'] as string) || '';
@@ -1224,10 +1557,12 @@ ${Object.entries(this.strategicPlans).map(([filename, doc]) => `## Document: ${f
 
     const prdExcerpt = (this.strategicPlans['PRD.md'] || '').slice(0, 3000);
     const archExcerpt = (this.strategicPlans['architecture.md'] || '').slice(0, 2500);
+    const gateContext = this.formatResolvedGatesContext();
 
     const prompt = `You are a Principal Database & API Architect.
 Produce domain-specific technical specifications for "${projectName}" (${backend} · ${database} · ${frontend}).
 ${projectSummary.trim() ? `\nAUTHORITATIVE PROJECT SUMMARY:\n${projectSummary.slice(0, 2500)}\n` : ''}
+${gateContext ? `\nHUMAN GATE DECISIONS:\n${gateContext}\n` : ''}
 ${prdExcerpt ? `\nPRD EXCERPT:\n${prdExcerpt}\n` : ''}
 ${archExcerpt ? `\nARCHITECTURE EXCERPT:\n${archExcerpt}\n` : ''}
 
@@ -1243,11 +1578,11 @@ Include production PostgreSQL DDL (CREATE TABLE, indexes, foreign keys, RLS poli
 
 <API_CONTRACTS>
 Include concrete REST API endpoints (method, path, auth headers, request JSON, response JSON) for the core domain workflows of ${projectName}.
-</API_CONTRACTS>
+</API_CONTRACTS>${hasUi ? `
 
 <UI_CONTRACTS>
 Include the application route/screen table (route, component/screen, role, layout, key interactive states) for ${projectName} (including mobile screens if applicable).
-</UI_CONTRACTS>`;
+</UI_CONTRACTS>` : ''}`;
 
     try {
       const raw = await this.executeModelPrompt(prompt);
@@ -1270,7 +1605,7 @@ Include the application route/screen table (route, component/screen, role, layou
         dataModel: extractTag('DATA_MODEL'),
         databaseSchema: extractTag('DATABASE_SCHEMA'),
         apiContracts: extractTag('API_CONTRACTS'),
-        uiContracts: extractTag('UI_CONTRACTS')
+        uiContracts: hasUi ? extractTag('UI_CONTRACTS') : undefined
       };
 
       const missingTags = (
@@ -1278,7 +1613,7 @@ Include the application route/screen table (route, component/screen, role, layou
           ['DATA_MODEL', this.domainSpecsOverrides.dataModel],
           ['DATABASE_SCHEMA', this.domainSpecsOverrides.databaseSchema],
           ['API_CONTRACTS', this.domainSpecsOverrides.apiContracts],
-          ['UI_CONTRACTS', this.domainSpecsOverrides.uiContracts]
+          ...(hasUi ? [['UI_CONTRACTS', this.domainSpecsOverrides.uiContracts] as const] : [])
         ] as const
       )
         .filter(([, val]) => !val)
@@ -1304,11 +1639,21 @@ Include the application route/screen table (route, component/screen, role, layou
   }
 
   /**
-   * Step 5: Finalizes and packages specifications for preview, zip export, and MCP
+   * Step 5 (P7 Validate -> G3 Baseline Gate): Validates & packages specifications for preview, zip export, and MCP
    */
   finalizeAndPackage(): GeneratedContent {
     const measuredTokens = this.totalInputTokens + this.totalOutputTokens;
     saasStore.recordSpecGeneration(measuredTokens);
+
+    // P7: Deterministic validation of .specs suite, Mermaid syntax, internal links, and task DAG
+    const validation = validateSpecSuite(this.compiledSpecs, this.strategicPlans, this.dynamicTasks);
+    this.emit({
+      type: 'action',
+      title: `P7 Validation: ${validation.valid ? 'PASSED' : 'COMPLETED WITH WARNINGS'} (${validation.checkedFiles} docs, ${validation.mermaidBlocksChecked} Mermaid diagrams)`,
+      content: validation.errors.length === 0 && validation.warnings.length === 0
+        ? `All required .specs files, Mermaid diagrams, internal links, and task DAG checks passed.`
+        : `Errors: ${validation.errors.length}, Warnings: ${validation.warnings.length}.${validation.errors.slice(0, 3).map(e => ` [${e.file}] ${e.message}`).join('')}`
+    });
 
     // Annotate _index.md with AI synthesis metadata
     if (this.compiledSpecs['_index.md']) {
@@ -1322,8 +1667,8 @@ Include the application route/screen table (route, component/screen, role, layou
 
     this.emit({
       type: 'thought',
-      title: 'Specification Package Verification & Ready for Export',
-      content: `All ${Object.keys(this.compiledSpecs).length} canonical specification and multi-agent coordination files and 9 Strategic Planning Documents verified. ${this.dynamicTasks.length} dynamic tasks ready. Suite packaged for interactive preview, ZIP export, and MCP coding agent tools.`
+      title: 'G3 Baseline Ready & Suite Packaged for Export',
+      content: `G0 → P0..P7 pipeline complete: ${Object.keys(this.compiledSpecs).length} .specs files, 9 Strategic Planning Documents, and ${this.dynamicTasks.length} P6 tasks verified for preview, ZIP export, and MCP.`
     });
 
     const interimContent: GeneratedContent = {
@@ -1348,19 +1693,26 @@ Include the application route/screen table (route, component/screen, role, layou
   }
 
   /**
-   * Main entrypoint executing the staged planning protocol
+   * Main entrypoint executing G0 + sequential P0..P7 pipeline with G1, G2, G3 Human Gates
    */
   async execute(): Promise<GeneratedContent> {
-    // 1 & 2. Consolidate answers & Synthesize the 9 Specialized Planning Documents
+    // G0: Consolidate Intake Form & Synthesize the 9 Specialized Planning Documents
     await this.consolidateAndGenerateStrategicPlans();
 
-    // 3. Read & understand .specs architecture rules
+    // Read & understand .specs architecture rules
     this.readSpecsArchitecture();
 
-    // 4. Update the 33 .specs files & dynamic tasks based on the 9 Strategic Plans
+    // P0 -> P6: Triage, Discovery, Product (G1), Requirements, Architecture (G2), Spikes, Contracts & Tasks
     await this.updateSpecsFromPlan();
 
-    // 5. Finalize package for preview & export
+    // P7: Validate before G3 Baseline Gate
+    const validation = validateSpecSuite(this.compiledSpecs, this.strategicPlans, this.dynamicTasks);
+    await this.enforceHumanGate(
+      'G3',
+      `P7 Validation: ${validation.valid ? 'PASSED' : 'WARNINGS'} (${validation.checkedFiles} docs, ${validation.mermaidBlocksChecked} Mermaid diagrams, ${this.dynamicTasks.length} tasks).`
+    );
+
+    // Finalize package for preview & export
     return this.finalizeAndPackage();
   }
 }

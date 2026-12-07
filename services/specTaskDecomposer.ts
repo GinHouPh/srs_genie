@@ -1,4 +1,4 @@
-import { ProjectInput, VibeTask, AgentLogEntry } from '../types';
+import { ProjectInput, VibeTask, AgentLogEntry, DomainSpecsOverrides } from '../types';
 
 export function enrichTaskWithMultiAgentScope(task: Partial<VibeTask>, idx: number): VibeTask {
   const type = task.type || 'backend';
@@ -142,7 +142,8 @@ export async function decomposeProjectTasksAgentic(
   input: ProjectInput,
   strategicPlans: Record<string, string>,
   executePrompt: (prompt: string) => Promise<string>,
-  emitLog?: (log: Omit<AgentLogEntry, 'id' | 'timestamp'>) => void
+  emitLog?: (log: Omit<AgentLogEntry, 'id' | 'timestamp'>) => void,
+  domainContracts?: DomainSpecsOverrides
 ): Promise<VibeTask[]> {
   const fd = input.formData || {};
   const projectName = input.name || (fd['project_overview']?.['project_name'] as string) || 'Application';
@@ -161,10 +162,11 @@ export async function decomposeProjectTasksAgentic(
     content: `Ingesting PRD, System Architecture, and Technical Specifications for "${projectName}". Formulating an exhaustive 60–100+ atomic task backlog across all 16 engineering milestones.`
   });
 
-  // Prompt the LLM for deep task decomposition
-  const prdSnippet = (strategicPlans['PRD.md'] || strategicPlans['prd.md'] || '').slice(0, 2500);
-  const archSnippet = (strategicPlans['architecture.md'] || strategicPlans['architecture/system_design.md'] || '').slice(0, 2500);
-  const techSnippet = (strategicPlans['tech_spec.md'] || strategicPlans['contracts/database_schema.md'] || '').slice(0, 2500);
+  // Prompt the LLM for deep task decomposition (P6 consumes P4/P5b contracts when available)
+  const archSnippet = (strategicPlans['architecture.md'] || strategicPlans['architecture/system_design.md'] || '').slice(0, 2000);
+  const techSnippet = (domainContracts?.databaseSchema || strategicPlans['tech_spec.md'] || strategicPlans['contracts/database_schema.md'] || '').slice(0, 2000);
+  const apiSnippet = (domainContracts?.apiContracts || '').slice(0, 1500);
+  const uiSnippet = (domainContracts?.uiContracts || '').slice(0, 1200);
 
   const prompt = `
 You are a Principal Technical Program Manager & Lead Systems Architect.
@@ -175,8 +177,10 @@ TECH STACK: ${backend} · ${database} · ${frontend} · ${hosting}
 ${projectSummary.trim() ? `BUILD SUMMARY: ${projectSummary.slice(0, 1000)}\n` : ''}
 
 KEY ARCHITECTURAL HIGHLIGHTS:
-${archSnippet ? `--- Architecture ---\n${archSnippet}\n` : ''}
-${techSnippet ? `--- Tech Spec & Schema ---\n${techSnippet}\n` : ''}
+${archSnippet ? `--- Architecture (P4) ---\n${archSnippet}\n` : ''}
+${techSnippet ? `--- Database Schema & Tech Spec (P4/P5b) ---\n${techSnippet}\n` : ''}
+${apiSnippet ? `--- API Contracts (P5b) ---\n${apiSnippet}\n` : ''}
+${uiSnippet ? `--- UI Contracts (P5b) ---\n${uiSnippet}\n` : ''}
 
 Provide high-signal tasks across core domain services, real-time telemetry, specialized business workflows, and security interceptors:
 For each task, provide:

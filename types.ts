@@ -427,18 +427,63 @@ export interface PreviewSessionState {
   unsavedEdits?: Record<string, string>;
 }
 
+export type HumanGateId = 'G1' | 'G2' | 'G3';
+
+export interface GateOption {
+  id: string;
+  label: string;
+  description: string;
+  impact?: string;
+}
+
+export interface GateQuestion {
+  id: string;
+  question: string;
+  whyItMatters: string;
+  selectionMode: 'single' | 'multiple';
+  options: GateOption[];
+  agentChoice: {
+    optionId: string;
+    rationale: string;
+  };
+}
+
+export interface HumanGateRequest {
+  gateId: HumanGateId;
+  title: string;
+  summary: string;
+  topRisks: string[];
+  questions: GateQuestion[];
+}
+
+export interface GateDecisionRecord {
+  gateId: HumanGateId;
+  resolvedAt: string;
+  answers: Record<string, {
+    question: string;
+    selectedOptionIds: string[];
+    selectedLabels: string[];
+    usedAgentChoice: boolean;
+  }>;
+}
+
 export type GenerationPauseReason =
   | 'quota_exceeded'
   | 'rate_limited'
   | 'auth_error'
   | 'network_error'
-  | 'user_paused';
+  | 'user_paused'
+  | 'human_gate';
 
 export interface DomainSpecsOverrides {
   dataModel?: string;
   databaseSchema?: string;
   apiContracts?: string;
   uiContracts?: string;
+  hasUi?: boolean;
+  profile?: 'Light' | 'Standard' | 'Deep';
+  strategicPlans?: Record<string, string>;
+  resolvedGates?: Partial<Record<HumanGateId, GateDecisionRecord>>;
 }
 
 export interface GenerationCheckpoint {
@@ -449,6 +494,8 @@ export interface GenerationCheckpoint {
   failedPlans?: string[];
   dynamicTasks?: VibeTask[];
   domainSpecsOverrides?: DomainSpecsOverrides;
+  pendingGate?: HumanGateRequest;
+  resolvedGates?: Partial<Record<HumanGateId, GateDecisionRecord>>;
   pauseReason?: GenerationPauseReason;
   errorMessage?: string;
   inputTokens?: number;
@@ -520,6 +567,8 @@ export interface GenerationProgressState {
   isComplete: boolean;
   isPaused?: boolean;
   pauseReason?: GenerationPauseReason;
+  pendingGate?: HumanGateRequest;
+  resolvedGates?: Partial<Record<HumanGateId, GateDecisionRecord>>;
   failedPlanFiles?: string[];
   error?: string;
 }
