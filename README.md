@@ -4,7 +4,7 @@
 
 # SRS Genie™ — Autonomous Specification Engineering Platform
 
-**Transform product ideas into IEEE 830–compliant SRS documents, 33-file `.specs/` multi-agent suites, 9 strategic planning blueprints, and AI-ready Vibe Tasks—complete with Multi-AI routing, Cashfree SaaS billing, and a live MCP Gateway.**
+**Transform product ideas into IEEE 830–compliant SRS documents, 61-file `.specs/` multi-agent suites (`system2specs v2.0.0`), 9 strategic planning blueprints, and AI-ready Vibe Tasks—complete with Multi-AI routing (including Anthropic Claude thinking blocks), Cashfree SaaS billing, and a live MCP Gateway.**
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-19-149ECA?style=for-the-badge&logo=react&logoColor=white)](https://react.dev/)
@@ -22,12 +22,12 @@
 
 | Capability | Description | Preview |
 | :--- | :--- | :---: |
-| **15-Section Structured Intake Wizard** | Guided requirement capture with split Markdown editor/preview, file attachments, auto-saved drafts, and resumable generation checkpoints. | <img src="public/assets/features/01-intake-wizard-landscape.jpg" width="260" alt="15-Section Intake Wizard" /> |
-| **Consolidated IEEE 830 Formal SRS** | Compiles project architecture, functional/non-functional requirements, and data models into a formal, print/PDF-ready IEEE 830 SRS. | <img src="public/assets/features/02-ieee830-srs-landscape.jpg" width="260" alt="IEEE 830 Formal SRS" /> |
+| **15-Section Structured Intake Wizard** | Guided requirement capture with split Markdown editor/preview, file attachments, auto-saved drafts, session deduplication, and resumable generation checkpoints. | <img src="public/assets/features/01-intake-wizard-landscape.jpg" width="260" alt="15-Section Intake Wizard" /> |
+| **Consolidated IEEE 830 Formal SRS** | Compiles project architecture, functional/non-functional requirements, and data models into a formal, print/PDF-ready IEEE 830 SRS with automated spec validation. | <img src="public/assets/features/02-ieee830-srs-landscape.jpg" width="260" alt="IEEE 830 Formal SRS" /> |
 | **9 Strategic Planning Documents** | Generates `project_plan.md`, `PRD.md`, `designs.md`, `architecture.md`, `tech_spec.md`, `roadmap.md`, `risk.md`, `qa.md`, and `deployment.md`. | <img src="public/assets/features/03-strategic-plans-landscape.jpg" width="260" alt="9 Strategic Planning Documents" /> |
 | **Vibe Task Decomposition** | Breaks specs into executable AI coding tasks with prompt chains, complexity tags (`XS`–`XL`), scope boundaries, and status/type filters. | <img src="public/assets/features/04-vibe-tasks-landscape.jpg" width="260" alt="Vibe Task Decomposition" /> |
 | **IDE Rules & Manifest Generator** | One-click export of tailored rules for **Cursor** (`.cursorrules`), **Claude Code** (`CLAUDE.md`), **Windsurf** (`.windsurfrules`), **Antigravity**, and `AGENTS.md`. | <img src="public/assets/features/05-ide-rules-landscape.jpg" width="260" alt="IDE Rules Generator" /> |
-| **Multi-Provider AI & ZIP Workspace** | Route across Gemini, OpenAI, Anthropic, Groq, OpenRouter, or custom endpoints; edit Markdown inline and export a self-contained `.specs` ZIP. | <img src="public/assets/features/06-multi-ai-zip-landscape.jpg" width="260" alt="Multi-Provider AI & ZIP Workspace" /> |
+| **Multi-Provider AI & ZIP Workspace** | Route explicitly across Gemini, OpenAI, Anthropic (native Messages API + Claude extended thinking support), Groq, OpenRouter, or custom endpoints without silent cross-provider failover; edit Markdown inline and export a self-contained `.specs` ZIP. | <img src="public/assets/features/06-multi-ai-zip-landscape.jpg" width="260" alt="Multi-Provider AI & ZIP Workspace" /> |
 
 ---
 
@@ -38,7 +38,7 @@
   <img src="public/assets/features/mcp-gateway-landscape.jpg" alt="Model Context Protocol Live Sync Gateway" width="49%" />
 </div>
 
-- **6-Tier `.specs/` Hierarchy (33 Files + `AGENTS.md`):** Modular, token-budgeted architecture (`foundation/`, `domain/`, `architecture/`, `contracts/`, `implementation/`, `execution/`, `coordination/`, `agents/`, `state/`) built to eliminate context drift across concurrent AI coding sessions.
+- **`system2specs v2.0.0` (61-File `.specs/` Suite + `AGENTS.md` & `CLAUDE.md`):** Modular, token-budgeted hierarchy (`foundation/`, `domain/`, `architecture/`, `contracts/`, `implementation/`, `execution/`, `operations/`, `coordination/`, `agents/`, `state/`) with `Light` / `Standard` / `Deep` profiles, human gates (`G1`–`G4`), atomic task claims, and `tools/specs.sh` to eliminate context drift across concurrent AI coding sessions.
 - **Model Context Protocol (MCP) Live Sync:** Connect Cursor, Windsurf, Claude Desktop, or Antigravity over **Cloud SSE**, **Portable `npx`**, or **Local `stdio`** transports. Exposes `get_spec_index`, `get_spec_file`, `get_strategic_plan`, and `append_decision_log` with an in-browser **Live MCP Tool Tester**.
 
 ---
@@ -78,14 +78,18 @@ npm install
 # 2. Configure API key in .env.local (or in Admin Console)
 # GEMINI_API_KEY=your_key_here
 
-# 3. Start development server (permissive localhost sandbox mode)
+# 3. Start development server (permissive localhost sandbox mode + /api/ai/proxy)
 npm run dev
 
 # 4. Typecheck & compile production bundle
 npm run build
 
-# 5. Run smoke tests
+# 5. Preview production build locally (includes /api/ai/proxy)
+npm run preview
+
+# 6. Run smoke & MCP server tests
 npm test
+npm run test:mcp
 ```
 
 ## Production Deployment Checklist
