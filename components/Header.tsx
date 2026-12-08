@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollText, LogOut, User as UserIcon, ShieldAlert, Network, LayoutDashboard, Crown, CreditCard, BookmarkCheck } from 'lucide-react';
+import { ScrollText, LogOut, User as UserIcon, ShieldAlert, Network, LayoutDashboard, Crown, CreditCard, BookmarkCheck, LifeBuoy } from 'lucide-react';
 import { User, AppState } from '../types';
 
 interface HeaderProps {
@@ -12,6 +12,7 @@ interface HeaderProps {
   onNavigateToLanding?: () => void;
   onOpenClientSubscription?: () => void;
   onNavigateToProfile?: () => void;
+  onNavigateToHelpDesk?: () => void;
   onOpenAuth?: (mode: 'login' | 'register') => void;
   onSaveSession?: () => void;
   sessionSavedAt?: string | null;
@@ -27,6 +28,7 @@ export const Header: React.FC<HeaderProps> = ({
   onNavigateToLanding,
   onOpenClientSubscription,
   onNavigateToProfile,
+  onNavigateToHelpDesk,
   onOpenAuth,
   onSaveSession,
   sessionSavedAt
@@ -112,6 +114,21 @@ export const Header: React.FC<HeaderProps> = ({
               >
                 <CreditCard className="w-3.5 h-3.5 text-accent" />
                 Billing
+              </button>
+            )}
+
+            {/* HelpDesk / Support Portal Link */}
+            {onNavigateToHelpDesk && (
+              <button
+                onClick={onNavigateToHelpDesk}
+                className={`flex items-center gap-2 px-3 py-1.5 font-display text-xs tracking-[0.16em] uppercase transition-all border-l border-line ${
+                  currentAppState === AppState.HELPDESK
+                    ? 'bg-accent text-white font-semibold'
+                    : 'text-muted hover:text-white hover:bg-box'
+                }`}
+              >
+                <LifeBuoy className="w-3.5 h-3.5 text-accent" />
+                {isBusinessOwnerOrStaff ? 'HelpDesk' : 'Support'}
               </button>
             )}
 

@@ -1,124 +1,39 @@
 ---
 tier: 2
-role: auth-and-permissions
-depends-on: architecture/system_design.md · domain/user_stories.md · domain/domain_rules.md
-feeds-into: contracts/api_contracts.md · implementation/backend_guide.md · implementation/testing_strategy.md
-owner: AI-generated · human-reviewed (mandatory)
-updated: YYYY-MM-DD
+role: security-and-rbac
+depends-on: foundation/brief.md · domain/domain_rules.md
+feeds-into: contracts/api_contracts.md · architecture/system_design.md
+updated: 2026-12-08
 ---
 
-# Security model
+# Security Model & Permission Matrix
 
-> AI instruction: Every endpoint in api_contracts.md must reference an auth requirement
-> defined here. Do not add auth logic to generated code that is not defined in this file.
-> If a new permission is needed, add it here first, then reference it from the endpoint.
+## 1. Permission Matrix
 
----
+| Resource / Action | Guest (Unauth) | Client (`client`) | Support Agent (`staff`) | Support Admin (`admin`) |
+|---|---|---|---|---|
+| **Create Ticket** | No | Yes (own/tenant) | Yes | Yes |
+| **Read Ticket** | No | Own `tenantId` / `raisedBy` only | All | All |
+| **Update Ticket Status/Priority/Assignee** | No | Reopen/Close own only | Yes | Yes |
+| **Post Public Reply** | No | Own/tenant tickets | All | All |
+| **Create / Read Internal Note (`isInternal`)** | No | **NEVER** | Yes | Yes |
+| **Submit CSAT Feedback** | No | Own/tenant resolved tickets | No | No |
+| **Bulk Actions / Merge / Split** | No | No | Yes | Yes |
+| **Saved Replies / Custom Views** | No | No | Yes (own + team) | Yes (all) |
+| **KB Read (`Public`)** | Yes | Yes | Yes | Yes |
+| **KB Read (`Customers`)** | No | Yes | Yes | Yes |
+| **KB Read (`Private`)** | No | **NEVER** | Yes | Yes |
+| **KB Create / Edit / Publish / Archive** | No | No | Yes | Yes |
+| **Analytics & Call Logs** | No | No | Yes | Yes |
+| **SLA, Teams, Assignment, Templates, Webhooks** | No | No | Read-only | Full CRUD |
 
-## Authentication strategy
+## 2. Threat Model & Mitigations
 
-**Method:** [e.g. JWT / Session cookie / OAuth2 / API key]
-**Provider:** [e.g. Built-in / Auth0 / Supabase Auth / Firebase Auth]
-**Token storage:** [e.g. HttpOnly cookie / localStorage — and why]
-**Token lifetime:** Access: [e.g. 15 min] · Refresh: [e.g. 7 days]
-**Refresh strategy:** [e.g. Silent refresh via refresh token rotation]
-
----
-
-## User roles
-
-| Role | Description | How assigned |
-|------|-------------|-------------|
-| [role_name] | [What this role represents] | [e.g. set on registration / admin-assigned] |
-| [role_name] | [Description] | [How assigned] |
-
----
-
-## Permission matrix
-
-> ✅ allowed  ❌ forbidden  🔒 allowed only on own resource  👑 admin only
-
-| Resource | Action | [Role A] | [Role B] | [Role C] |
-|----------|--------|----------|----------|----------|
-| [Resource] | create | ✅ | ❌ | 👑 |
-| [Resource] | read | ✅ | ✅ | ✅ |
-| [Resource] | update | 🔒 | ❌ | 👑 |
-| [Resource] | delete | ❌ | ❌ | 👑 |
-| [Resource] | list-all | ❌ | ❌ | 👑 |
-
----
-
-## Ownership rules
-
-> "Own resource" conditions — referenced by 🔒 above.
-
-- A [role] may only update/delete a [resource] if `[resource].[owner_field] = current_user.id`
-- [Additional ownership condition]
-
----
-
-## Public endpoints
-
-> Endpoints that require NO authentication.
-
-- `POST /auth/register`
-- `POST /auth/login`
-- `GET /health`
-- [Any other public route]
-
----
-
-## Security requirements
-
-### Input validation
-- All string inputs sanitized for [XSS / SQL injection] at [layer]
-- File uploads: allowed types [list], max size [MB], scanned for [malware / type spoofing]
-
-### Rate limiting
-| Endpoint group | Limit | Window | Action on exceed |
-|---------------|-------|--------|-----------------|
-| Auth endpoints | [e.g. 10 req] | [1 min] | [429 + lock for 15 min] |
-| Public API | [e.g. 100 req] | [1 min] | [429] |
-| Authenticated API | [e.g. 1000 req] | [1 min] | [429] |
-
-### Data protection
-- PII fields: [list fields] — [how they are protected: encrypted at rest / hashed / masked in logs]
-- Logging rule: Never log [list: passwords, tokens, card numbers, etc.]
-
-### CORS policy
-**Allowed origins:** [list, or * for public API]
-**Credentials:** [yes/no]
-
----
-
-## Permission matrix (completeness rule)
-
-Every endpoint and operation in `contracts/api_contracts.md` appears in the matrix above with a role decision (allow/deny/own-only). `specs.sh check` flags endpoints with no entry.
-
-## Threat model (Standard: top threats · Deep: full STRIDE)
-
-| ID | Asset / entry point | Threat (STRIDE) | Likelihood | Impact | Mitigation | Verified by (test/task) |
-|---|---|---|---|---|---|---|
-| T-001 | | | | | | |
-
-## Secrets and keys
-
-Where each secret lives, who can read it, rotation schedule, how it is injected. Never store secret values in the repository.
-
-## Privacy and compliance
-
-| Item | Decision |
-|---|---|
-| Personal data collected and purpose | |
-| Lawful basis / consent | |
-| Retention and deletion | linked to `architecture/data_model.md` lifecycle |
-| Applicable regulations | from `foundation/research.md` |
-| Data residency | from `foundation/brief.md` constraints |
-
-## AI safety (if the product uses models or agents)
-
-Prompt-injection handling, tool permission limits, output validation, data leakage controls, logging of model decisions.
-
-## Security verification
-
-Static analysis, dependency and secret scanning in CI; abuse-case tests for each Must threat; penetration or review step for Deep profile.
+- **Broken Object Level Authorization (BOLA / Cross-Tenant Read):**
+  - *Mitigation:* Every `/api/helpdesk/tickets/*` query and `helpdeskStore` selector scopes `client` users by `ticket.tenantId === user.tenantId || ticket.raisedByUserId === user.id`.
+- **Internal Note / Private KB Leakage:**
+  - *Mitigation:* Server PHP endpoints strip `isInternal === true` comments and `access === 'Private'` articles before serializing JSON for `client` sessions; frontend selectors enforce the same filter as defense-in-depth.
+- **Stored XSS via Markdown:**
+  - *Mitigation:* Render ticket bodies, comments, and KB articles strictly with `react-markdown` (HTML disabled by default) and sanitize attachment URLs (`https://`, `http://`, or `data:image/*` only).
+- **Unauthenticated Webhook Spoofing (`/api/helpdesk/email-webhook`, `/api/helpdesk/call-logs`):**
+  - *Mitigation:* Require `X-HelpDesk-Secret` header matching configured `inboundWebhookSecret` / `callWebhookSecret` (constant-time comparison in PHP).

@@ -1,117 +1,64 @@
 ---
 tier: 2
-role: canonical-data-model
-depends-on: architecture/system_design.md · domain/domain_rules.md · foundation/glossary.md
-feeds-into: contracts/database_schema.md · contracts/api_contracts.md · contracts/ui_contracts.md
-owner: AI-generated · human-approved
-sync-rule: If this file changes, regenerate database_schema.md AND api_contracts.md AND ui_contracts.md
-updated: YYYY-MM-DD
+role: conceptual-data-model
+depends-on: domain/domain_rules.md · domain/capabilities.md
+feeds-into: contracts/database_schema.md · contracts/api_contracts.md
+updated: 2026-12-08
 ---
 
-# Data model
+# Data Model
 
-> AI instruction: This is the single source of truth for all data structures.
-> Do not define fields in api_contracts.md or database_schema.md that do not exist here.
-> Do not define entities here without a corresponding entry in glossary.md.
-> This model is tech-agnostic — it is not SQL, not JSON, not Prisma. It is the
-> canonical truth from which all formats are derived.
+Normalized entity model covering all Frappe Helpdesk domain concepts natively in TypeScript & MySQL.
 
----
-
-## Entity format
-
-```
-## [EntityName]
-Description: [What this entity represents in domain terms]
-Glossary ref: [term in glossary.md]
-
-| Field | Type | Required | Unique | Default | Notes |
-|-------|------|----------|--------|---------|-------|
-| id | uuid | yes | yes | auto | Primary key |
-| [field] | [type] | yes/no | yes/no | [value or —] | [constraint or note] |
-
-Relationships:
-- has-many [OtherEntity] via [field]
-- belongs-to [OtherEntity] via [field]
-- has-one [OtherEntity] via [field]
-
-Indexes:
-- [field] — reason: [why this needs an index]
-- [field1, field2] compound — reason: [why]
+```mermaid
+erDiagram
+  HelpDeskCustomer ||--o{ HelpDeskTicket : raises
+  HelpDeskTicket ||--o{ TicketComment : has
+  HelpDeskTicket ||--o{ TicketActivity : logs
+  HelpDeskTicket }o--|| TicketStatus : status
+  HelpDeskTicket }o--|| TicketPriority : priority
+  HelpDeskTicket }o--o| TicketType : type
+  HelpDeskTicket }o--o| SLAPolicy : sla
+  HelpDeskTicket }o--o| SupportTeam : team
+  SLAPolicy ||--o{ SLAPriorityTarget : targets
+  SLAPolicy ||--o{ ServiceDay : schedule
+  SLAPolicy }o--o| HolidayList : holidays
+  SupportTeam ||--o{ SupportAgent : members
+  KBCategory ||--o{ KBCategory : subcategories
+  KBCategory ||--o{ KBArticle : contains
+  HelpDeskTicket ||--o{ CallLog : links
 ```
 
----
+## Core Entities
 
-## Entities
+1. **Ticket & Conversation:**
+   - `HelpDeskTicket`: `id` (UUID), `ticketNumber` (`TKT-0001`), `subject`, `description`, `statusId`, `statusCategory` (`Open` | `Paused` | `Resolved`), `priorityId`, `typeId?`, `templateId?`, `customFields` (JSON), `source` (`Portal` | `Email` | `Phone`), `raisedByUserId`, `tenantId?`, `customerId?`, `assignedToUserId?`, `teamId?`, `slaId?`, `responseBy?`, `resolutionBy?`, `firstRespondedOn?`, `onHoldSince?`, `totalHoldSeconds`, `resolutionDate?`, `tags` (`string[]`), `linkedTicketIds` (`string[]`), `mergedIntoId?`, `csatRating?` (1–5), `csatFeedback?`, `createdAt`, `updatedAt`.
+   - `TicketComment`: `id`, `ticketId`, `authorId`, `authorName`, `authorRole`, `body`, `isInternal` (boolean), `attachments` (`Attachment[]`), `reactions` (`Record<string, string[]>`), `citedArticleIds` (`string[]`), `createdAt`.
+   - `TicketActivity`: `id`, `ticketId`, `actorId`, `actorName`, `field`, `oldValue`, `newValue`, `createdAt`.
 
-## [EntityName]
-**Description:** [Domain description using glossary terms]
-**Glossary ref:** glossary.md → [Term]
+2. **Config & Automation:**
+   - `TicketStatus`: `id`, `name`, `statusCategory` (`Open` | `Paused` | `Resolved`), `color`, `isDefaultOpen`, `isDefaultReopen`.
+   - `TicketPriority`: `id`, `name` (`Low` | `Medium` | `High` | `Urgent`), `sortOrder`, `color`.
+   - `TicketType`: `id`, `name`, `description`.
+   - `TicketTemplate`: `id`, `name`, `defaultTypeId?`, `defaultPriorityId?`, `fields` (`CustomFieldDef[]`).
+   - `SupportTeam`: `id`, `name`, `description`, `agentIds` (`string[]`).
+   - `SupportAgent`: `userId`, `name`, `email`, `availability` (`Available` | `Busy` | `Offline`), `teamIds` (`string[]`).
+   - `AssignmentRule`: `id`, `name`, `enabled`, `priority` (order), `strategy` (`RoundRobin` | `LoadBalance`), `matchPriorityIds`, `matchTypeIds`, `teamId?`, `agentIds`, `lastAssignedAgentId?`.
 
-| Field | Type | Required | Unique | Default | Notes |
-|-------|------|----------|--------|---------|-------|
-| id | uuid | yes | yes | auto | PK |
-| created_at | timestamp | yes | no | now() | Set on insert, never updated |
-| updated_at | timestamp | yes | no | now() | Auto-updated on any change |
-| [field_name] | string(255) | yes | no | — | [constraint] |
-| [field_name] | enum | yes | no | [value] | Values: see glossary.md status values |
-| [field_name] | integer | no | no | 0 | Must be ≥ 0 per DR-00X |
-| [fk_field_id] | uuid | yes | no | — | FK → [OtherEntity].id |
+3. **SLA & Calendar:**
+   - `SLAPolicy`: `id`, `name`, `isDefault`, `enabled`, `holidayListId?`, `workingDays` (`ServiceDay[]`), `priorityTargets` (`SLAPriorityTarget[]` with `responseMinutes`, `resolutionMinutes`).
+   - `ServiceDay`: `dayOfWeek` (0–6), `enabled`, `startTime` (`HH:mm`), `endTime` (`HH:mm`), `breakStart?`, `breakEnd?`.
+   - `HolidayList`: `id`, `name`, `dates` (`YYYY-MM-DD[]`).
 
-**Relationships:**
-- has-many `[OtherEntity]` via `[OtherEntity].[this_entity_id]`
-- belongs-to `[OtherEntity]` via `[fk_field_id]`
+4. **Knowledge Base & Productivity:**
+   - `KBCategory`: `id`, `name`, `slug`, `description`, `parentCategoryId?`, `isPinned`, `pinOrder`, `isSystemGeneral` (boolean).
+   - `KBArticle`: `id`, `title`, `slug`, `content`, `categoryId?`, `authorId`, `status` (`Draft` | `Published` | `Archived`), `access` (`Public` | `Customers` | `Private`), `weight`, `isPinned`, `pinOrder`, `views`, `helpfulCount`, `notHelpfulCount`, `votedUserIds` (`string[]`), `createdAt`, `updatedAt`.
+   - `KBSearchConfig`: `stopwords` (`string[]`), `synonyms` (`string[][]`).
+   - `SavedReply`: `id`, `title`, `body`, `scope` (`Personal` | `Team`), `ownerUserId?`, `teamId?`.
+   - `CustomView`: `id`, `name`, `ownerUserId`, `filters` (JSON), `sortBy`, `columns` (`string[]`).
+   - `HelpDeskNotification`: `id`, `userId`, `ticketId?`, `title`, `message`, `isRead`, `createdAt`.
 
-**Indexes:**
-- `[field]` — supports lookup by [use case]
-- `[fk_field_id]` — FK join performance
-
----
-
-## Entity relationship summary
-
-```
-[EntityA] 1 ──< [EntityB]     (one-to-many)
-[EntityB] 1 ──< [EntityC]     (one-to-many)
-[EntityA] >──< [EntityD]      (many-to-many via [junction_table])
-[EntityE] 1 ── 1 [EntityF]    (one-to-one)
-```
-
----
-
-## Soft delete strategy
-
-> Define once — AI applies this pattern consistently across all entities.
-
-**Approach:** [e.g. `deleted_at` timestamp nullable / hard delete / status flag]
-**Applies to:** [list entities that use soft delete]
-**Query rule:** All queries must filter `WHERE deleted_at IS NULL` unless fetching history.
-
----
-
-## Field type reference
-
-| Spec type | PostgreSQL | MySQL | SQLite | Notes |
-|-----------|-----------|-------|--------|-------|
-| uuid | uuid | char(36) | text | Use DB-native generation |
-| timestamp | timestamptz | datetime | text (ISO8601) | Always UTC |
-| string(n) | varchar(n) | varchar(n) | text | |
-| text | text | text | text | Unbounded — use sparingly |
-| money | numeric(12,2) | decimal(12,2) | real | Never float for currency |
-| enum | varchar + CHECK | enum | text + CHECK | Define allowed values in glossary.md |
-
----
-
-## Lifecycle and classification
-
-| Entity | Sensitivity (public / internal / personal / restricted) | Retention | Deletion / anonymization | Audit required? |
-|---|---|---|---|---|
-| | | | | |
-
-## Additional stores (if any)
-
-Cache, search index, object storage, queues, analytics store: what data, source of truth, consistency expectation, rebuild procedure.
-
-## Migration and seed data
-
-Initial seed data, reference data ownership, migration compatibility rule (expand → migrate → contract), and rollback expectations.
+5. **Customers, Email & Call Logs:**
+   - `HelpDeskCustomer`: `id`, `name`, `tenantId`, `domain?`, `memberUserIds` (`string[]`), `notes?`.
+   - `HelpDeskIntegrationConfig`: `outgoingEmailEnabled`, `fromEmail`, `inboundWebhookSecret`, `callWebhookSecret`, `allowClientReopen`, `defaultTicketStatusId`, `reopenStatusId`.
+   - `CallLog`: `id`, `direction` (`Inbound` | `Outbound`), `callerNumber`, `calleeNumber`, `durationSeconds`, `status` (`Completed` | `Missed` | `Voicemail`), `ticketId?`, `customerId?`, `agentUserId?`, `notes`, `createdAt`.

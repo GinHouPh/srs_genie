@@ -1,78 +1,50 @@
 ---
 tier: 0
-role: canonical-vocabulary
-owner: human + AI (append-only)
-scope: all files must use these exact terms — no synonyms
-updated: YYYY-MM-DD
+role: domain-glossary
+depends-on: foundation/brief.md
+feeds-into: all-specs
+updated: 2026-12-08
 ---
 
-# Glossary
+# Domain Glossary
 
-> AI instruction: Read this before writing any spec or code. Every term used across all
-> files must match the definitions here exactly. If a new domain term appears during
-> generation, add it here before continuing. Never use synonyms for defined terms.
+Canonical terms for the `srs_genie` HelpDesk module, aligned with `D:\repos\Frappe\helpdesk\CONTEXT.md`.
 
----
+## Tickets & Conversations
 
-## How to add a term
+- **Ticket:** A tracked customer/client support request with a unique ID (e.g., `TKT-0001`), subject, description, status, priority, type, source, optional assignee/team, and SLA clocks.
+- **Source:** The channel a ticket came in through: `Portal`, `Email`, or `Phone` (tickets raised by an agent from the desk count as `Portal`).
+- **Status Category:** Broad lifecycle bucket of a ticket status: `Open` (active work), `Paused` (waiting on customer / on hold — pauses SLA), or `Resolved` (closed/completed).
+- **Public Reply:** A message on a ticket visible to both the customer/client and support agents.
+- **Internal Note:** A private comment on a ticket visible only to `staff` and `admin` agents, never to `client` users.
+- **Ticket Activity:** Immutable audit entry recording field changes (status, priority, assignee, SLA breach, merge/split).
+- **Ticket Template:** A reusable form schema defining custom fields and default type/priority for specific issue categories.
+- **CSAT Feedback:** Post-resolution customer satisfaction rating and optional comment submitted by the client.
 
-1. Place it alphabetically
-2. Write a single precise definition (one sentence)
-3. Note if it maps to a specific data entity, API resource, or UI concept
-4. Add the date it was introduced
+## Teams, Agents & Assignment
 
----
+- **Support Agent:** A `staff` or `admin` user in `srs_genie` enabled to handle tickets, with an availability status (`Available`, `Busy`, `Offline`).
+- **Support Team:** A named group of Support Agents (e.g., `Billing Support`, `Technical Support`) used for ticket routing and scoped Saved Replies.
+- **Assignment Rule:** An automated rule matching ticket attributes (priority, type, team, keywords) to assign an agent via Round Robin or Load Balancing.
+- **Saved Reply:** A pre-written response template (personal or team-scoped) supporting variable placeholders (e.g., `{{customer_name}}`, `{{ticket_id}}`).
+- **Custom View:** A saved filter, sort, and column configuration on the ticket list (`hd_view` equivalent).
 
-## Terms
+## SLA & Working Hours
 
-### [Term A]
-**Definition:** [One-sentence definition. Precise. No vagueness.]
-**Maps to:** [Entity / API resource / UI component — whichever applies]
-**Added:** YYYY-MM-DD
+- **SLA (Service Level Agreement):** A policy defining First Response and Resolution time targets per Ticket Priority, bound to a Working Hours schedule and Holiday List.
+- **Working Hours:** Per-weekday start and end times on an SLA policy. Only working hours count toward SLA due dates and elapsed times.
+- **Break:** An optional single pause inside a workday (e.g., lunch) strictly within working hours; the SLA clock stops during breaks.
+- **Holiday List:** Calendar dates excluded from SLA working hours.
+- **First Response Time / Due (`response_by`):** Target timestamp for the first agent Public Reply.
+- **Resolution Time / Due (`resolution_by`):** Target timestamp for the ticket reaching a `Resolved` status category.
 
----
+## Knowledge Base
 
-### [Term B]
-**Definition:**
-**Maps to:**
-**Added:**
-
----
-
-## Forbidden synonyms
-
-> These pairs are common sources of drift. Use only the left-hand term everywhere.
-
-| Use this | Never use this |
-|----------|---------------|
-| [Canonical term] | [Synonym to avoid] |
-| [Canonical term] | [Synonym to avoid] |
-
----
-
-## Status values
-
-> Standardized status strings used across entities and APIs.
-
-| Entity | Allowed statuses |
-|--------|-----------------|
-| [Entity name] | `pending` · `active` · `cancelled` · `completed` |
-| [Entity name] | `draft` · `published` · `archived` |
-
----
-
-## Spec-system terms
-
-| Term | Meaning |
-|---|---|
-| Tier | A layer of spec documents (0–5) |
-| Profile | Project size: Light / Standard / Deep |
-| Mode | Plan / Build / Release |
-| Gate | A human decision point (G1–G4) |
-| Slice | A user-visible capability cut through all layers |
-| Baseline | An approved, tagged plan (`baseline/vN`) |
-| Claim | The branch `claim/TASK-NNN`; its existence means the task is taken |
-| Evidence file | `state/completed/TASK-NNN.md`; its presence on `main` means the task is done |
-| Lane | A group of tasks owned by one module, parallel to other lanes |
-| Spike | A time-boxed experiment answering one uncertainty |
-
+- **Article:** A help page belonging to at most one Category or Subcategory, with an Access level, Status (`Draft`, `Published`, `Archived`), and Weight.
+- **Category:** A top-level group of Articles shown on the Knowledge Base home; can hold Subcategories.
+- **Subcategory:** A Category nested one level under a top-level Category (cannot nest further). Deleting it moves its Articles to its parent Category.
+- **General:** The reserved top-level Category that receives Articles of a deleted Category; cannot be renamed or deleted.
+- **Pinned Category / Pinned Article:** Top-level Category or Published Article featured in a chosen order on the KB home.
+- **Article Weight:** Whole number controlling sort order inside a Category (heavier lists first).
+- **Access:** Who can read an Article: `Public` (anyone), `Customers` (signed-in `client`/`staff`/`admin`), or `Private` (`staff`/`admin` agents only).
+- **Archived Article:** An Article removed from public/customer browsing without deleting it so existing ticket citations remain valid.

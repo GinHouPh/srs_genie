@@ -1,117 +1,34 @@
 ---
 tier: 3
-role: database-schema
-depends-on: architecture/data_model.md · architecture/system_design.md
-feeds-into: implementation/backend_guide.md · implementation/testing_strategy.md
-owner: AI-generated — never edited directly
-sync-rule: Regenerate entirely when data_model.md changes. Never patch manually.
-db-dialect: [PostgreSQL / MySQL / SQLite — set this]
-updated: YYYY-MM-DD
+role: database-contract
+depends-on: architecture/data_model.md · domain/domain_rules.md
+feeds-into: api/helpdesk/schema.sql · execution/tasks.md
+updated: 2026-12-08
 ---
 
-# Database schema
+# Database Schema Contract (MySQL 8 / PHP Bridge)
 
-> AI instruction: Every table here is derived from an entity in data_model.md.
-> Do not add columns not present in data_model.md. Do not create tables not
-> in data_model.md. Index decisions are documented — do not add indexes without
-> a rationale. This file is the single source for migration generation.
+All tables use `hd_` prefix to avoid collisions with existing `srs_genie` tables (`api/helpdesk/schema.sql`).
 
----
+## Core Tables
 
-## Migration strategy
-
-**Tool:** [e.g. Prisma Migrate / Flyway / Knex / raw SQL files]
-**Migration naming:** `YYYYMMDDHHMMSS_[description].sql`
-**Rule:** Never edit a migration that has been applied to production. Add a new one.
-
----
-
-## Schema
-
-### Table: [table_name]
-**Derived from entity:** `data_model.md → [EntityName]`
-
-```sql
-CREATE TABLE [table_name] (
-  id          UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-
-  -- [field comment]
-  [field_name]  VARCHAR(255)  NOT NULL,
-  [field_name]  TEXT,
-  [field_name]  NUMERIC(12,2) NOT NULL DEFAULT 0,
-  [field_name]  VARCHAR(50)   NOT NULL CHECK ([field_name] IN ('[val1]', '[val2]')),
-
-  -- FK
-  [fk_field]    UUID          NOT NULL REFERENCES [other_table](id) ON DELETE [CASCADE/RESTRICT]
-);
-```
-
-**Indexes:**
-```sql
--- [Reason: supports lookup by X]
-CREATE INDEX idx_[table]_[field] ON [table_name]([field_name]);
-
--- [Reason: compound index for Y query pattern]
-CREATE INDEX idx_[table]_[field1]_[field2] ON [table_name]([field1], [field2]);
-```
-
-**Trigger (updated_at auto-update):**
-```sql
-CREATE TRIGGER set_[table]_updated_at
-  BEFORE UPDATE ON [table_name]
-  FOR EACH ROW EXECUTE FUNCTION trigger_set_timestamp();
-```
-
----
-
-### Table: [table_name_2]
-**Derived from entity:** `data_model.md → [EntityName2]`
-
-```sql
-CREATE TABLE [table_name_2] (
-  id         UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-  -- fields here
-);
-```
-
----
-
-## Shared setup (run once)
-
-```sql
--- Auto-update trigger function (shared across all tables)
-CREATE OR REPLACE FUNCTION trigger_set_timestamp()
-RETURNS TRIGGER AS $$
-BEGIN
-  NEW.updated_at = NOW();
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
--- Enable UUID generation (PostgreSQL)
-CREATE EXTENSION IF NOT EXISTS "pgcrypto";
-```
-
----
-
-## Seed data
-
-> Minimal data required for the application to function at first boot.
-
-```sql
--- [e.g. Default admin user, default categories, etc.]
-INSERT INTO [table] ([fields]) VALUES ([values]);
-```
-
----
-
-## Index strategy rationale
-
-| Index | Type | Reason | Query it supports |
-|-------|------|--------|------------------|
-| `idx_[table]_[field]` | B-tree | [Reason] | `WHERE [field] = ?` |
-| `idx_[table]_[f1]_[f2]` | Compound B-tree | [Reason] | `WHERE [f1] = ? AND [f2] = ?` |
+- `hd_ticket_statuses (id VARCHAR(36) PK, name VARCHAR(64), status_category ENUM('Open','Paused','Resolved'), color VARCHAR(32), is_default_open TINYINT(1), is_default_reopen TINYINT(1))`
+- `hd_ticket_priorities (id VARCHAR(36) PK, name VARCHAR(32), sort_order INT, color VARCHAR(32))`
+- `hd_ticket_types (id VARCHAR(36) PK, name VARCHAR(64), description TEXT)`
+- `hd_ticket_templates (id VARCHAR(36) PK, name VARCHAR(128), default_type_id VARCHAR(36), default_priority_id VARCHAR(36), fields_json JSON)`
+- `hd_teams (id VARCHAR(36) PK, name VARCHAR(128), description TEXT, agent_ids_json JSON)`
+- `hd_agents (user_id VARCHAR(64) PK, name VARCHAR(128), email VARCHAR(190), availability ENUM('Available','Busy','Offline'), team_ids_json JSON)`
+- `hd_assignment_rules (id VARCHAR(36) PK, name VARCHAR(128), enabled TINYINT(1), priority INT, strategy ENUM('RoundRobin','LoadBalance'), match_priority_ids_json JSON, match_type_ids_json JSON, team_id VARCHAR(36), agent_ids_json JSON, last_assigned_agent_id VARCHAR(64))`
+- `hd_holiday_lists (id VARCHAR(36) PK, name VARCHAR(128), dates_json JSON)`
+- `hd_slas (id VARCHAR(36) PK, name VARCHAR(128), is_default TINYINT(1), enabled TINYINT(1), holiday_list_id VARCHAR(36), working_days_json JSON, priority_targets_json JSON)`
+- `hd_customers (id VARCHAR(36) PK, name VARCHAR(190), tenant_id VARCHAR(64), domain VARCHAR(190), member_user_ids_json JSON, notes TEXT)`
+- `hd_tickets (id VARCHAR(36) PK, ticket_number VARCHAR(24) UNIQUE, subject VARCHAR(255), description MEDIUMTEXT, status_id VARCHAR(36), status_category ENUM('Open','Paused','Resolved'), priority_id VARCHAR(36), type_id VARCHAR(36), template_id VARCHAR(36), custom_fields_json JSON, source ENUM('Portal','Email','Phone'), raised_by_user_id VARCHAR(64), tenant_id VARCHAR(64), customer_id VARCHAR(36), assigned_to_user_id VARCHAR(64), team_id VARCHAR(36), sla_id VARCHAR(36), response_by DATETIME, resolution_by DATETIME, first_responded_on DATETIME, on_hold_since DATETIME, total_hold_seconds INT DEFAULT 0, resolution_date DATETIME, tags_json JSON, linked_ticket_ids_json JSON, merged_into_id VARCHAR(36), csat_rating TINYINT, csat_feedback TEXT, created_at DATETIME, updated_at DATETIME)` — Indexes on `(tenant_id, status_category)`, `(assigned_to_user_id, status_category)`, `(ticket_number)`.
+- `hd_ticket_comments (id VARCHAR(36) PK, ticket_id VARCHAR(36) INDEX, author_id VARCHAR(64), author_name VARCHAR(128), author_role VARCHAR(32), body MEDIUMTEXT, is_internal TINYINT(1) DEFAULT 0, attachments_json JSON, reactions_json JSON, cited_article_ids_json JSON, created_at DATETIME)`
+- `hd_ticket_activities (id VARCHAR(36) PK, ticket_id VARCHAR(36) INDEX, actor_id VARCHAR(64), actor_name VARCHAR(128), field VARCHAR(64), old_value TEXT, new_value TEXT, created_at DATETIME)`
+- `hd_kb_categories (id VARCHAR(36) PK, name VARCHAR(128), slug VARCHAR(128) UNIQUE, description TEXT, parent_category_id VARCHAR(36), is_pinned TINYINT(1), pin_order INT, is_system_general TINYINT(1))`
+- `hd_kb_articles (id VARCHAR(36) PK, title VARCHAR(255), slug VARCHAR(190) UNIQUE, content MEDIUMTEXT, category_id VARCHAR(36) INDEX, author_id VARCHAR(64), status ENUM('Draft','Published','Archived'), access ENUM('Public','Customers','Private'), weight INT DEFAULT 0, is_pinned TINYINT(1), pin_order INT, views INT DEFAULT 0, helpful_count INT DEFAULT 0, not_helpful_count INT DEFAULT 0, voted_user_ids_json JSON, created_at DATETIME, updated_at DATETIME)`
+- `hd_saved_replies (id VARCHAR(36) PK, title VARCHAR(128), body MEDIUMTEXT, scope ENUM('Personal','Team'), owner_user_id VARCHAR(64), team_id VARCHAR(36))`
+- `hd_custom_views (id VARCHAR(36) PK, name VARCHAR(128), owner_user_id VARCHAR(64), filters_json JSON, sort_by VARCHAR(64), columns_json JSON)`
+- `hd_notifications (id VARCHAR(36) PK, user_id VARCHAR(64) INDEX, ticket_id VARCHAR(36), title VARCHAR(190), message TEXT, is_read TINYINT(1) DEFAULT 0, created_at DATETIME)`
+- `hd_call_logs (id VARCHAR(36) PK, direction ENUM('Inbound','Outbound'), caller_number VARCHAR(64), callee_number VARCHAR(64), duration_seconds INT, status ENUM('Completed','Missed','Voicemail'), ticket_id VARCHAR(36), customer_id VARCHAR(36), agent_user_id VARCHAR(64), notes TEXT, created_at DATETIME)`
+- `hd_settings (id VARCHAR(32) PK, config_json JSON, updated_at DATETIME)`

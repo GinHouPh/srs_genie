@@ -39,6 +39,68 @@ Revisit if: [Trigger that would reopen it, e.g. a spike result]
 
 ---
 
+## Gate Decisions & ADRs
+
+## G1-DECISION: Approve HelpDesk Module Scope (Phased R1–R4)
+Date: 2026-12-08
+Status: accepted
+Decided by: Human (Product Owner)
+Proposed in: Gate G1
+Decision: Approved phased scope — R1 (Customer Portal, Agent Desk, /api/helpdesk/* + localStorage), R2 (Teams, Assignment Rules, SLA Working Hours, Saved Replies, Views, Notifications), R3 (Knowledge Base & Smart Search), R4 (Analytics, Customer Orgs, Templates, Email/Call-Log Webhook Adapters), with non-goals (no AGPL-3.0 code copying, no Python/Frappe server, no embedded IMAP/SIP daemon).
+
+---
+
+## G3-DECISION: Approve HelpDesk Planning Baseline (v1)
+Date: 2026-12-08
+Status: accepted
+Decided by: Human (Product Owner)
+Proposed in: Gate G3
+Decision: Approved M0–M4 milestones, M0–M1 task contracts (TASK-001..TASK-007), and transition to Build Mode (`baseline/v1`).
+
+---
+
+## G2-DECISION: Approve HelpDesk Architecture
+Date: 2026-12-08
+Status: accepted
+Decided by: Human (Product Owner)
+Proposed in: Gate G2
+Decision: Approved ADR-002 (Native React/TS module + `/api/helpdesk/*` PHP/MySQL + `localStorage` fallback), ADR-003 (Pure TS SLA/Assignment/KB engines), `hd_*` MySQL schema, tenant isolation, and RBAC security posture.
+
+---
+
+## ADR-002: Native Modular React/TS + /api/helpdesk/* PHP/MySQL Bridge with localStorage Fallback
+Date: 2026-12-08
+Status: accepted
+Decided by: Architect (pending Gate G2 human approval)
+Proposed in: P4 Architecture
+Context: `srs_genie` is a React 19 + TypeScript + Vite SaaS app backed by Serverbyt PHP/MySQL (`/api/*`) with `localStorage` offline fallback (`apiService.ts`), whereas `D:\repos\Frappe\helpdesk` is AGPL-3.0 Python/MariaDB/Vue.
+Options considered:
+  A. Native modular React/TS (`components/helpdesk/`, `services/helpdesk/`) + `/api/helpdesk/*` PHP/MySQL + `localStorage` fallback.
+  B. Sidecar Frappe Helpdesk server embedded via iframe/SSO.
+  C. Separate Node.js/PostgreSQL microservice.
+Decision: Option A — clean-room native React/TS module matching `srs_genie`'s existing stack, auth, design system, and hosting.
+Consequences: Zero new runtime dependencies, no AGPL-3.0 contamination, works offline in local dev; requires implementing SLA/assignment/KB logic in TS & PHP.
+Reversibility: costly-to-reverse
+Requirements/NFRs driving it: OBJ-001..OBJ-004 · NFR-003 · NFR-004 · RSK-001
+Affects: system_design.md, module_map.md, api_contracts.md, database_schema.md
+
+## ADR-003: Pure TypeScript Domain Engines (SLA, Assignment, KB Search)
+Date: 2026-12-08
+Status: accepted
+Decided by: Architect (pending Gate G2 human approval)
+Proposed in: P4 Architecture
+Context: SLA working-hours/breaks/holidays, assignment rules, and KB synonym/stopword search must work identically in both online `/api/helpdesk/*` mode and offline `localStorage` mode, and be unit-testable without a database.
+Options considered:
+  A. Pure TypeScript engines (`slaCalculator.ts`, `assignmentEngine.ts`, `kbSearch.ts`) executed client-side and mirrored in PHP where needed.
+  B. Server-only PHP calculation (breaks offline/local dev mode).
+Decision: Option A — pure TS domain engines ensure deterministic behavior and 100% unit testability in `npm test`.
+Consequences: Both local and API-backed flows compute identical SLA due dates and search rankings.
+Reversibility: reversible
+Requirements/NFRs driving it: NFR-004 · NFR-005 · RSK-004
+Affects: module_map.md, testing_strategy.md
+
+---
+
 ## ADR-001: Modular Monolith over Microservices for v1
 **Date:** YYYY-MM-DD  
 **Status:** accepted  

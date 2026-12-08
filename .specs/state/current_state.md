@@ -4,7 +4,7 @@ read: start of EVERY session (immediately after _index.md)
 write: only at phase changes, milestone changes, and by the integrator at merge time
 owner: AI writes · human reviews
 format: short, pruned, no per-session blocks
-updated: YYYY-MM-DD HH:MM UTC
+updated: 2026-12-08 23:05 UTC
 ---
 
 # Current State
@@ -17,14 +17,14 @@ updated: YYYY-MM-DD HH:MM UTC
 
 ## Quick Context
 
-**Phase:** `planning`  <!-- planning | building | releasing | maintaining -->
-**Planning stage:** P0 — Triage & intake  <!-- P0..P7; only meaningful while Phase = planning -->
-**Project profile:** `—`  <!-- Light | Standard | Deep, set in P0, see foundation/brief.md -->
+**Phase:** `building`  <!-- planning | building | releasing | maintaining -->
+**Planning stage:** complete  <!-- P0..P7; only meaningful while Phase = planning -->
+**Project profile:** `Standard`  <!-- Light | Standard | Deep, set in P0, see foundation/brief.md -->
 **Autonomy level:** `A2`  <!-- A1 guided | A2 gated (default) | A3 autonomous; see agents/human_gates.md -->
-**Active milestone:** `—`  <!-- see execution/milestones.md -->
-**Baseline:** none  <!-- latest git tag baseline/vN, set at Gate G3 -->
+**Active milestone:** `M1–M4 Complete (Core + Parity Implemented)`  <!-- see execution/milestones.md -->
+**Baseline:** baseline/v1  <!-- latest git tag baseline/vN, set at Gate G3 -->
 **Trunk status:** `main` passing all lint and test gates
-**Next recommended action:** Run Plan mode from P0 (`agents/planning_pipeline.md`) once the project goal is stated.
+**Next recommended action:** Run `npm run dev` to test HelpDesk interactively in the browser (Support / HelpDesk nav button), or deploy `api/helpdesk/schema.sql` & `api/helpdesk/index.php` to Serverbyt.
 
 ---
 
@@ -38,7 +38,7 @@ updated: YYYY-MM-DD HH:MM UTC
 ## Persistent State
 
 ### What's working (confirmed)
-- *(nothing confirmed yet)*
+- Native React/TypeScript HelpDesk Module (`components/helpdesk/*`, `services/helpdesk/*`, `types/helpdesk.ts`, `api/helpdesk/*`) compiled via `npm run build` (`tsc && vite build`) and verified with `node scripts/test-helpdesk.mjs` (19/19 passed).
 
 ### What's broken or incomplete
 - Source code not started. See `state/known_issues.md`.

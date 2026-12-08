@@ -412,7 +412,8 @@ export enum AppState {
   ADMIN_CONSOLE = 'ADMIN_CONSOLE',
   MCP_HUB = 'MCP_HUB',
   BILLING = 'BILLING',
-  PROFILE = 'PROFILE'
+  PROFILE = 'PROFILE',
+  HELPDESK = 'HELPDESK'
 }
 
 // Persistent Project Session Management

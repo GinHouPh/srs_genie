@@ -1,64 +1,28 @@
 ---
 tier: 5
-role: task-ordering-lanes-and-critical-path
-depends-on: execution/tasks.md · execution/milestones.md · architecture/module_map.md
-feeds-into: execution/sprint_plan.md
-owner: AI-generated · regenerate when tasks.md changes
-updated: YYYY-MM-DD
+role: dependency-graph
+depends-on: execution/milestones.md · execution/tasks.md · architecture/module_map.md
+feeds-into: coordination/task_board.md
+updated: 2026-12-08
 ---
 
-# Dependency graph
+# Dependency Graph & Parallel Lanes
 
-> AI instruction: This file shows ordering; it does **not** show live status. To find unblocked work, run `bash .specs/tools/specs.sh next` (or derive from git: a task is ready when every dependency has `state/completed/TASK-NNN.md` and no `claim/TASK-NNN` branch exists). Regenerate this file when `tasks.md` changes. Check for cycles — `specs.sh check` does.
+Computed from `Depends on` and `INCLUDED` paths in `execution/tasks.md`.
 
----
-
-## Dependency tree (by slice)
-
-```
-S-000 Walking skeleton
-TASK-001 (repo skeleton)
-├── TASK-002 (CI)
-└── TASK-003 (skeleton path)
-    └── S-001
-        TASK-004 (freeze contract)
-        ├── TASK-005 (backend)  ──┐
-        └── TASK-006 (frontend) ──┴── TASK-007 (integrate + e2e)
+```mermaid
+flowchart LR
+  T1["TASK-001: HelpDesk Types & Seed Data"] --> T2["TASK-002: Dual-Sync Store & API Bridge"]
+  T1 --> T3["TASK-003: MySQL Schema & PHP API"]
+  T2 --> T4["TASK-004: AppShell & Header Integration"]
+  T4 --> T5["TASK-005: Customer Ticket Portal"]
+  T4 --> T6["TASK-006: Agent Desk & Triage"]
+  T5 --> T7["TASK-007: M0-M1 Integration & Smoke Tests"]
+  T6 --> T7
 ```
 
-## Lanes (parallel work by owner module)
+## Parallel Execution Lanes (M0–M1)
 
-Tasks in different lanes with disjoint `Scope boundary` sets may run at the same time.
-
-| Lane | Owner module | Tasks | Can start after |
-|---|---|---|---|
-| platform | build, CI | TASK-001, 002, 003 | — |
-| contracts | contract files | TASK-004 | TASK-003 |
-| backend | backend module | TASK-005 | TASK-004 |
-| frontend | UI module | TASK-006 | TASK-004 |
-| integration | e2e | TASK-007 | TASK-005, TASK-006 |
-
-## Parallel groups
-
-| Group | Tasks | Unblocked after |
-|---|---|---|
-| A | TASK-002, TASK-003 | TASK-001 |
-| B | TASK-005, TASK-006 | TASK-004 |
-
-## Shared-file hotspots
-
-List files several tasks might touch (for example a router file, a dependency manifest). Assign each to one task, or make the integrator responsible, so parallel tasks never collide.
-
-| File | Single owner task |
-|---|---|
-| | |
-
-## Critical path
-
-The longest chain; delays here delay the release. Re-calculate after each milestone using actual durations from `state/learning_log.md`.
-
-```
-TASK-001 → TASK-003 → TASK-004 → TASK-005 → TASK-007
-    S          M          S          M          S
-Total: ≈ [X] hours active on the critical path (range, confidence)
-```
+- **Lane A (Backend / Schema):** `TASK-003` (`api/helpdesk/*`) can run in parallel with `TASK-002` (`services/helpdesk/*`) once `TASK-001` (`types/helpdesk.ts`) is merged.
+- **Lane B (Customer Portal UI):** `TASK-005` (`CustomerPortal.tsx`, `NewTicketModal.tsx`) runs in parallel with `TASK-006` (`AgentDeskView.tsx`) after `TASK-004` (`HelpDeskShell.tsx`, `TicketDetailView.tsx`).
+- **Lane C (Verification):** `TASK-007` (`scripts/test-helpdesk.mjs`) runs after `TASK-005` & `TASK-006`.

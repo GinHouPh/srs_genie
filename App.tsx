@@ -9,6 +9,7 @@ import { AdminConsole } from './components/admin/AdminConsole';
 import { McpHub } from './components/McpHub';
 import { ClientBillingPage } from './components/ClientBillingPage';
 import { UserProfilePage } from './components/UserProfilePage';
+import { HelpDeskShell } from './components/helpdesk/HelpDeskShell';
 import { AppState, ProjectInput, GeneratedContent, User, SubscriptionTier, GenerationProgressState, GenerationPhase, GenerationPhaseId, ProjectSession, PreviewSessionState, SRSFormData, GenerationCheckpoint, GateDecisionRecord } from './types';
 import { generateComprehensiveSpecPackage, downloadSpecsZip } from './services/specGeneratorService';
 import { SpecGenerationPausedError } from './services/specAgent';
@@ -868,6 +869,7 @@ export default function App() {
         onNavigateToLanding={() => setAppState(AppState.LANDING)}
         onOpenClientSubscription={() => setAppState(AppState.BILLING)}
         onNavigateToProfile={() => setAppState(AppState.PROFILE)}
+        onNavigateToHelpDesk={() => setAppState(AppState.HELPDESK)}
         onOpenAuth={(mode) => handleOpenAuth(mode)}
         onSaveSession={handleManualSaveSession}
         sessionSavedAt={sessionSavedAt}
@@ -1186,6 +1188,13 @@ export default function App() {
               onOpenProject={(proj) => handleSelectExistingProject(proj)}
               onLogout={handleLogout}
             />
+          </div>
+        )}
+
+        {/* State: HelpDesk Support Module */}
+        {appState === AppState.HELPDESK && user && (
+          <div className="w-full animate-in fade-in duration-500">
+            <HelpDeskShell user={user} />
           </div>
         )}
           </>

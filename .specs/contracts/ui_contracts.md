@@ -1,155 +1,24 @@
 ---
 tier: 3
-role: frontend-component-contracts
-depends-on: contracts/api_contracts.md · domain/user_stories.md · architecture/data_model.md
-feeds-into: implementation/frontend_guide.md · implementation/testing_strategy.md
-owner: AI-generated from api_contracts.md — never edited directly
-sync-rule: Regenerate when api_contracts.md changes.
-updated: YYYY-MM-DD
+role: ui-contract
+depends-on: domain/capabilities.md · architecture/module_map.md · domain/nfr.md
+feeds-into: components/helpdesk/* · execution/tasks.md
+updated: 2026-12-08
 ---
 
-# UI contracts
+# UI Contracts
 
-> AI instruction: Every component here maps to one or more user stories and consumes
-> endpoints defined in api_contracts.md. Do not invent props not derivable from the
-> API response shapes. Do not create components for routes not defined here.
-> This file tells the AI exactly what to build — no guessing prop shapes.
+## 1. Navigation & Shell (`Header.tsx`, `HelpDeskShell.tsx`)
 
----
+- **Header Entry:** Add `Support` (for `client`) / `HelpDesk` (for `staff`/`admin`) button in `Header.tsx` switching `AppState.HELPDESK`.
+- **HelpDeskShell Tabs:**
+  - `client`: **My Tickets** (`CustomerPortal`) · **Knowledge Base** (`KnowledgeBaseView`) · `NotificationsBell`
+  - `staff` / `admin`: **Agent Desk** (`AgentDeskView`) · **Knowledge Base** (`KnowledgeBaseView`) · **Customers** (`CustomerOrgsView`) · **Call Logs** (`CallLogsView`) · **Analytics** (`HelpDeskAnalyticsView`) · **Settings** (`HelpDeskAdminSettings`, `admin` edit / `staff` read) · `NotificationsBell`
+- **Visual Tokens:** Strictly use `srs_genie` dark theme (`bg-ink`, `bg-surface`, `bg-box`, `border-line`, `text-accent`, `font-display`, `badge--on`).
 
-## Route map
+## 2. Key Interactive Views
 
-| Route | Component | Auth required | User story |
-|-------|-----------|--------------|------------|
-| `/` | `[ComponentName]` | no | US-00X |
-| `/login` | `LoginPage` | no | US-001 |
-| `/dashboard` | `DashboardPage` | yes | US-00X |
-| `/[resource]` | `[Resource]ListPage` | yes | US-00X |
-| `/[resource]/:id` | `[Resource]DetailPage` | yes | US-00X |
-| `/[resource]/new` | `[Resource]FormPage` | yes + role:[role] | US-00X |
-
----
-
-## Component format
-
-```
-### [ComponentName]
-Route: [path or "no route — used inside [ParentComponent]"]
-User story: US-NNN
-API calls: [METHOD endpoint from api_contracts.md]
-
-Props:
-[propName]: [type] — [description]
-
-State:
-[stateName]: [type] — [what it holds]
-
-Events emitted:
-[eventName] → [what triggers it, what it passes to parent]
-
-Loading state: [yes/no — what to show]
-Error state: [yes/no — what to show]
-Empty state: [yes/no — what to show]
-```
-
----
-
-## Pages
-
-### LoginPage
-**Route:** `/login`
-**User story:** US-001
-**API calls:** `POST /auth/login`
-
-**Props:** none (page-level, no props)
-
-**State:**
-- `email`: string — controlled input
-- `password`: string — controlled input
-- `loading`: boolean — true while API call in flight
-- `error`: string | null — error message from API
-
-**Events emitted:** none (redirects on success via router)
-
-**Loading state:** Submit button disabled + spinner
-**Error state:** Inline error below form (message from API)
-**Empty state:** n/a
-
----
-
-### [Resource]ListPage
-**Route:** `/[resource]`
-**User story:** US-00X
-**API calls:** `GET /[resource]`
-
-**Props:** none
-
-**State:**
-- `items`: `[EntityName][]` — fetched list
-- `loading`: boolean
-- `error`: string | null
-- `page`: integer — current pagination page
-- `total`: integer — total item count from API
-
-**Events emitted:** none (navigates to detail on row click)
-
-**Loading state:** Skeleton list (same row height as real items)
-**Error state:** Error banner with retry button
-**Empty state:** Illustration + "No [items] yet" + CTA button
-
----
-
-### [Resource]FormPage
-**Route:** `/[resource]/new` · `/[resource]/:id/edit`
-**User story:** US-00X
-**API calls:** `POST /[resource]` (new) · `PATCH /[resource]/:id` (edit) · `GET /[resource]/:id` (pre-fill on edit)
-
-**Props:**
-- `mode`: `'create' | 'edit'`
-- `resourceId`: string | null — null on create
-
-**State:**
-- `form`: `Partial<[EntityName]>` — form values
-- `errors`: `Record<string, string>` — per-field validation errors
-- `loading`: boolean
-- `submitError`: string | null
-
-**Events emitted:**
-- `onSuccess` → navigates to detail page with new/updated ID
-
-**Loading state:** Full-page spinner while fetching existing data (edit mode)
-**Error state:** Per-field inline error messages + global submit error
-**Empty state:** n/a
-
----
-
-## Shared components
-
-### [ComponentName]
-**Route:** no route — used inside [ParentComponent]
-**User story:** US-00X
-**API calls:** none (receives data via props)
-
-**Props:**
-- `[propName]`: `[TypeName]` — [description]
-- `onAction`: `(id: string) => void` — [what triggers it]
-
-**State:** none (stateless display component)
-
----
-
-## Data type reference
-
-> TypeScript types derived from data_model.md entity fields.
-
-```typescript
-type [EntityName] = {
-  id: string;
-  created_at: string; // ISO 8601
-  updated_at: string;
-  [field_name]: string;
-  [field_name]: number;
-  [field_name]: '[val1]' | '[val2]'; // enum
-  [fk_field_id]: string;
-};
-```
+1. **`CustomerPortal`:** Outside-hours SLA banner (when applicable), ticket list with status/priority badges, "New Ticket" modal (with Template & Custom Fields), and `TicketDetailView` (public replies, attachments, CSAT 1–5 star widget on resolved tickets, Reopen button).
+2. **`AgentDeskView`:** Saved Custom Views sidebar/chips, Search + Filters (status, priority, assignee, team, SLA breached), List/Kanban toggle, bulk selection action bar, and `TicketDetailView` (Public Reply vs. Internal Note toggle, Saved Reply picker with variable preview, KB Article citation picker, Merge/Link modal, Activity Timeline & Per-Ticket SLA Timeline tab).
+3. **`KnowledgeBaseView`:** Category cards (Pinned first, 1-level subcategories), Featured / Popular / Latest tabs, Synonym/Stopword search bar, Article reader (`react-markdown`) with Helpful/Not Helpful buttons, and Agent KB Editor modal (Access, Weight, Pin, Draft/Publish/Archive).
+4. **`HelpDeskAdminSettings`:** Sub-tabs for SLAs & Working Hours (with Break & Holiday List editor), Teams & Agent Availability, Assignment Rules, Ticket Statuses/Priorities/Types/Templates, KB Search Synonyms/Stopwords, and Email/Call-Log Webhook Settings.

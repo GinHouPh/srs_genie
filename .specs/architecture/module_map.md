@@ -1,55 +1,24 @@
 ---
 tier: 2
-role: module-boundaries-and-path-ownership
-depends-on: architecture/system_design.md · domain/capabilities.md
-feeds-into: execution/tasks.md (Scope boundary) · execution/dependency_graph.md · implementation/backend_guide.md · implementation/frontend_guide.md
-owner: AI-generated in P4 · human-approved at Gate G2
-sync-rule: If a module or path changes, regenerate the Scope boundary of every task that touches it and re-run `specs.sh check`.
-updated: YYYY-MM-DD
+role: module-boundaries-and-owned-paths
+depends-on: architecture/system_design.md
+feeds-into: execution/tasks.md · execution/dependency_graph.md
+updated: 2026-12-08
 ---
 
-# Module map & path ownership
+# Module Map & Owned Paths
 
-> AI instruction: This file is the source for task **scope boundaries**. Every source path belongs to exactly one module. A task's `INCLUDED` paths must come from the paths below. Modules may depend only on the modules listed in `May depend on`; a dependency that is not listed is a defect. In multi-agent work, this map is what makes parallel tasks safe: two tasks that own different modules cannot conflict.
+Strict module boundaries prevent merge conflicts and keep HelpDesk cleanly decoupled from SRS generation.
 
----
-
-## Modules
-
-| Module | Responsibility | Owned paths | May depend on | Exposes |
-|---|---|---|---|---|
-| `core` | Config, logging, errors, shared utilities | `src/core/**` | — | utilities, types |
-| `[module-a]` | | `src/modules/[module-a]/**`, `tests/[module-a]/**` | `core` | API routes `/…` |
-
-## Shared and restricted paths
-
-Paths that no ordinary task may edit. Changes go through a change request and a dedicated task.
-
-| Path | Why restricted | Who may change it |
-|---|---|---|
-| `contracts/**` (specs) | Contracts | Architect via change request |
-| Lockfiles, CI config, infrastructure | Affect every task | Task with `Required capabilities: infrastructure` |
-| Database migrations | Ordered, shared state | Task explicitly scoped to migrations |
-
-## Dependency rules
-
-1. Dependencies point inward: UI → API → services → repositories → database. No back-references.
-2. A module never imports another module's internals; only its exposed interface.
-3. Cross-module data access goes through the owning module.
-4. Circular dependencies between modules are forbidden.
-
-## Architecture fitness checks (automated where possible)
-
-| Rule | Check | Where it runs |
-|---|---|---|
-| No forbidden imports between modules | Static check from the project's tooling | CI |
-| No path owned by two modules | `specs.sh check` | CI |
-| Coverage per module not below target | Test command | CI |
-
-## Reuse
-
-Shared components and libraries are listed here so builders reuse them instead of duplicating:
-
-| Name | Path | Purpose |
-|---|---|---|
-| | | |
+| Module | Purpose | Owned Paths | Allowed Dependencies |
+|---|---|---|---|
+| **HelpDesk Types** | Shared TypeScript interfaces & enums | `types/helpdesk.ts` | None |
+| **HelpDesk Domain Engines** | Pure TS SLA, Assignment, and KB Search logic | `services/helpdesk/slaCalculator.ts`, `services/helpdesk/assignmentEngine.ts`, `services/helpdesk/kbSearch.ts` | `types/helpdesk.ts` |
+| **HelpDesk Store & API** | Dual-sync `/api/helpdesk/*` + `localStorage` store & seed data | `services/helpdesk/helpdeskApi.ts`, `services/helpdesk/helpdeskStore.ts`, `services/helpdesk/helpdeskSeed.ts` | `types/helpdesk.ts`, `services/helpdesk/*`, `services/authService.ts` |
+| **HelpDesk UI — Core & Portal** | Shell, Customer Portal, Ticket Detail, Composer | `components/helpdesk/HelpDeskShell.tsx`, `components/helpdesk/CustomerPortal.tsx`, `components/helpdesk/TicketDetailView.tsx`, `components/helpdesk/NewTicketModal.tsx` | `types/helpdesk.ts`, `services/helpdesk/*`, `lucide-react`, `react-markdown` |
+| **HelpDesk UI — Agent Desk** | Agent Queue (List/Kanban), Bulk Actions, Saved Replies, Views | `components/helpdesk/AgentDeskView.tsx`, `components/helpdesk/SavedRepliesModal.tsx`, `components/helpdesk/NotificationsBell.tsx` | `types/helpdesk.ts`, `services/helpdesk/*` |
+| **HelpDesk UI — Knowledge Base** | KB Home, Category/Article Viewer, KB Editor | `components/helpdesk/KnowledgeBaseView.tsx`, `components/helpdesk/ArticleEditorModal.tsx` | `types/helpdesk.ts`, `services/helpdesk/*` |
+| **HelpDesk UI — Admin & Analytics** | SLA/Team/Assignment/Template/Webhook Settings, Analytics, Call Logs | `components/helpdesk/HelpDeskAdminSettings.tsx`, `components/helpdesk/HelpDeskAnalyticsView.tsx`, `components/helpdesk/CallLogsView.tsx`, `components/helpdesk/CustomerOrgsView.tsx` | `types/helpdesk.ts`, `services/helpdesk/*` |
+| **App Shell Integration** | Wire `AppState.HELPDESK` into navigation | `types.ts`, `App.tsx`, `components/Header.tsx` | `components/helpdesk/HelpDeskShell.tsx` |
+| **Backend Schema & PHP API** | MySQL DDL & PHP `/api/helpdesk/*` reference endpoints | `api/helpdesk/schema.sql`, `api/helpdesk/index.php` | MySQL 8 / PHP 8 |
+| **Tests** | Unit & smoke tests for HelpDesk | `scripts/test-helpdesk.mjs` | `services/helpdesk/*` |

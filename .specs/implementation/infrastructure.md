@@ -20,18 +20,14 @@ updated: YYYY-MM-DD
 
 | Purpose | Command | Notes |
 |---|---|---|
-| Install dependencies | `[e.g. npm ci]` | |
-| Build | `[e.g. npm run build]` | |
-| Lint / format check | `[e.g. npm run lint]` | |
-| Type / static analysis | `[e.g. npx tsc --noEmit]` | |
-| Unit tests | `[e.g. npm test]` | |
-| Integration tests | `[command]` | needs DB |
-| End-to-end tests | `[command]` | |
-| Coverage | `[command]` | threshold in `testing_strategy.md` |
-| Dependency / vulnerability scan | `[command]` | |
-| Secret scan | `[command]` | |
-| Run locally | `[command]` | |
-| Migrate (up / down) | `[commands]` | |
+| Install dependencies | `npm ci` | Node 22+ |
+| Build | `npm run build` | Runs `tsc && vite build` |
+| Lint / format check | `npx tsc --noEmit` | TypeScript strict check |
+| Type / static analysis | `npx tsc --noEmit` | |
+| Unit tests | `npm test` | Runs `node scripts/run-smoke-tests.mjs` (+ `scripts/test-helpdesk.mjs`) |
+| Integration tests | `node scripts/test-helpdesk.mjs` | HelpDesk SLA, Assignment, KB & Store tests |
+| End-to-end tests | `npx playwright test` | Playwright available in devDependencies |
+| Run locally | `npm run dev` | Vite dev server |
 
 ---
 

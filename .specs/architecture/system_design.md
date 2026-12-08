@@ -1,156 +1,42 @@
 ---
 tier: 2
-role: architecture-blueprint
-depends-on: foundation/brief.md · domain/user_stories.md · domain/domain_rules.md
-feeds-into: architecture/data_model.md · architecture/security_model.md · implementation/backend_guide.md · implementation/infrastructure.md
-owner: AI-generated · human-approved
-updated: YYYY-MM-DD
+role: architecture-overview
+depends-on: foundation/brief.md · domain/nfr.md · domain/capabilities.md
+feeds-into: architecture/module_map.md · contracts/api_contracts.md · contracts/database_schema.md
+updated: 2026-12-08
 ---
 
-# System design
+# System Design — SRS Genie HelpDesk Module
 
-> AI instruction: This file defines the system's shape. Do not introduce components,
-> patterns, or integrations not described here without first appending an ADR to
-> `state/decisions_log.md`. This is the architectural contract.
+## 1. Architectural Style & Options Considered
 
----
+We evaluated three architectural options for adding full Frappe Helpdesk capabilities to `srs_genie`:
 
-## Architecture style
-
-**Pattern:** [e.g. Monolith / Modular monolith / Microservices]
-**Communication:** [e.g. REST / GraphQL / gRPC / event-driven]
-**Rendering:** [e.g. SPA / SSR / SSG / native mobile]
-
-**Rationale:** [1–2 sentences. Why this style for this project size and team?]
-
----
-
-## Component map
-
-```
-[Client layer]
-  └── [Web app / Mobile app]
-          │ HTTPS
-[API layer]
-  └── [API Server]  ← handles auth, routing, validation
-          │
-[Service layer]
-  ├── [Service A]   ← responsible for: [domain area]
-  ├── [Service B]   ← responsible for: [domain area]
-  └── [Service C]   ← responsible for: [domain area]
-          │
-[Data layer]
-  ├── [Primary DB]  ← [what it stores]
-  ├── [Cache]       ← [what it caches and TTL strategy]
-  └── [File store]  ← [what files and why external]
-          │
-[External services]
-  ├── [Auth provider]
-  ├── [Email service]
-  └── [Payment gateway]
-```
-
----
-
-## Component responsibilities
-
-### [Component name]
-- **Owns:** [what data/logic this component exclusively controls]
-- **Does not own:** [explicit exclusions to prevent boundary confusion]
-- **Communicates with:** [other components and how]
-- **Scales by:** [horizontal / vertical / stateless]
-
----
-
-## Key patterns
-
-| Pattern | Applied to | Reason |
-|---------|-----------|--------|
-| [e.g. Repository pattern] | [Data access layer] | [Reason] |
-| [e.g. CQRS] | [Read-heavy endpoints] | [Reason] |
-| [e.g. Optimistic UI] | [Frontend mutations] | [Reason] |
-| [e.g. Queue + worker] | [Async jobs] | [Reason] |
-
----
-
-## Data flow: core action
-
-> Walk through the most important user action end to end.
-
-```
-1. User submits [action] in [client]
-2. Client sends [HTTP method] to [endpoint]
-3. API layer validates auth (see security_model.md)
-4. [Service A] validates against domain_rules.md DR-00X
-5. [Service A] writes to [table] via repository
-6. [Optional: event emitted → worker picks up → async action]
-7. Response returned: [shape]
-8. Client updates UI state
-```
-
----
-
-## Async jobs
-
-| Job | Trigger | Worker | Retry strategy |
-|-----|---------|--------|---------------|
-| [Job name] | [Event / cron] | [Worker name] | [e.g. 3x with exponential backoff] |
-
----
-
-## External service contracts
-
-| Service | Used for | Failure behavior |
-|---------|---------|-----------------|
-| [Service name] | [Purpose] | [e.g. Fail open — log and continue / Fail closed — block action] |
-
----
-
-## Options considered (required at G2)
-
-For each major decision (style, data store, hosting, auth approach, integration approach) list 2–3 options with trade-offs and the choice; record each as an ADR (`state/decisions_log.md`) including **reversibility**. Mark costly or irreversible choices — the human decides those at Gate G2.
-
-| Decision | Options | Chosen | ADR | Reversibility |
+| Option | Description | Pros | Cons | Verdict |
 |---|---|---|---|---|
-| | | | | |
+| **A. Native Modular React/TS + PHP/MySQL Bridge** | Build HelpDesk as a self-contained module (`components/helpdesk/`, `services/helpdesk/`) inside `srs_genie` using existing React 19, `agape-design-system.css`, and `/api/helpdesk/*` PHP/MySQL with `localStorage` fallback. | Zero extra runtime; consistent UX & auth (`authService`); clean-room MIT/proprietary code; works offline in dev. | Requires implementing SLA/assignment/KB logic in TS & PHP. | **Chosen (ADR-002)** |
+| **B. Sidecar Frappe Helpdesk (Python/MariaDB/Vue)** | Host Frappe Helpdesk separately and embed via iframe/SSO. | Instant Frappe features. | AGPL-3.0 licensing risk; separate Python/Redis/MariaDB stack; disjointed UI. | Rejected |
+| **C. Separate Node/Postgres Microservice** | New backend service just for HelpDesk. | Modern TS backend. | Violates Serverbyt PHP/MySQL hosting (`apiService.ts`); adds deployment complexity. | Rejected |
 
-## Technology stack (proposed, then approved at G2)
+## 2. System Context & Component Diagram
 
-| Layer | Choice | Version policy | Why |
-|---|---|---|---|
-| | | | |
+```mermaid
+flowchart LR
+  Client["Client User (role: client)"] --> Header["Header.tsx / App.tsx (AppState.HELPDESK)"]
+  Agent["Staff / Admin (role: staff | admin)"] --> Header
+  Header --> HDModule["HelpDeskShell (Portal | Desk | KB | Analytics | Settings)"]
+  HDModule --> DomainEngines["Pure TS Engines: slaCalculator.ts · assignmentEngine.ts · kbSearch.ts"]
+  HDModule --> Store["helpdeskStore.ts (State + Optimistic Cache)"]
+  Store -->|"Primary (when /api/helpdesk/* available)"| ApiBridge["helpdeskApi.ts -> /api/helpdesk/* (PHP + MySQL)"]
+  Store -->|"Fallback (offline / local Vite dev)"| LocalStorage["localStorage (srs_hd_*)"]
+  EmailSys["External Email / Telephony"] -->|"Webhook + Secret"| ApiBridge
+```
 
-## Cross-cutting design
+## 3. Cross-Cutting Concerns
 
-| Concern | Approach |
-|---|---|
-| Configuration and secrets | |
-| Error handling and resilience (retries, timeouts, idempotency) | |
-| Logging, metrics, tracing | per `implementation/infrastructure.md` |
-| Caching | |
-| Concurrency and transactions | |
-| Internationalization and time zones | |
-| Feature flags | |
-| Audit trail | |
-
-## Integrations
-
-| System | Direction | Protocol | Auth | Failure mode and fallback | Contract |
-|---|---|---|---|---|---|
-| | | | | | `contracts/api_contracts.md` → Integrations |
-
-## Events and messaging (if any)
-
-Event catalog, producers/consumers, delivery guarantee, ordering, dead-letter handling.
-
-## Services and platforms (Deep, if applicable)
-
-Service boundaries, deployment topology, tenancy model, mobile/desktop/embedded platform notes, offline and sync strategy.
-
-## AI / ML and agent components (if the product has them)
-
-Model selection and routing, prompt and evaluation strategy, guardrails, cost and latency budget, data used, human-in-the-loop points, fallback when the model is unavailable.
-
-## Quality attribute check
-
-Map each `must` NFR in `domain/nfr.md` to the design element that satisfies it, and to the test that proves it.
+- **Dual-Sync Persistence:** `helpdeskStore.ts` mirrors `srs_genie`'s `apiService.ts` pattern: every read/write attempts `/api/helpdesk/*` first; if `/api/helpdesk/*` is unreachable (network error or 404 in local dev), it reads/writes `localStorage` (`srs_hd_*` keys) seamlessly and surfaces a subtle `"Local Mode"` indicator in the Desk header.
+- **Navigation Integration:** Add `AppState.HELPDESK` (and `AppState.HELPDESK_KB` / sub-tabs) to `types.ts`, `App.tsx`, and `Header.tsx`:
+  - `client` users see **Support** (Customer Ticket Portal + Knowledge Base).
+  - `staff` / `admin` users see **HelpDesk** (Agent Desk, Knowledge Base, Analytics, Call Logs, and Admin Settings).
+- **Deterministic Business Logic:** `slaCalculator.ts`, `assignmentEngine.ts`, and `kbSearch.ts` are pure, framework-free TypeScript modules so they can be unit-tested directly with `node` / `npm test` without DOM or DB dependencies.
+- **Markdown & XSS Safety:** All ticket descriptions, comments, and KB articles render via `react-markdown` + `remark-gfm` (no `dangerouslySetInnerHTML`).
