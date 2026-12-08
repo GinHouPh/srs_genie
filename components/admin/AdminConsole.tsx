@@ -43,6 +43,9 @@ import {
   StaffRole,
   PaymentStatus,
   CashfreeGatewayConfig,
+  ModelCommitmentPolicy,
+  ModelSelectionMode,
+  CreditBillingMode,
   PaymentTransactionRecord
 } from '../../types';
 import { saasStore } from '../../services/saasStore';
@@ -252,9 +255,12 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onBackToDashboard })
     e.preventDefault();
     if (!editingCustomer) return;
     saasStore.updateCustomer(editingCustomer.id, editingCustomer);
+    if (editingCustomer.modelPolicyOverride) {
+      saasStore.updateCustomerModelPolicyOverride(editingCustomer.id, editingCustomer.modelPolicyOverride);
+    }
     setEditingCustomer(null);
     refreshAll();
-    showToast('Customer details saved.');
+    showToast('Customer details & model policy saved.');
   };
 
   const handleCreateCustomer = (e: React.FormEvent) => {
@@ -699,9 +705,16 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onBackToDashboard })
                           {cust.company}
                         </td>
                         <td className="px-6 py-4">
-                          <span className="badge--off text-[10px]">
-                            {cust.plan}
-                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="badge--off text-[10px]">
+                              {cust.plan}
+                            </span>
+                            {cust.modelPolicyOverride?.isOverrideActive && (
+                              <span className="text-[9px] font-mono px-1.5 py-0.5 bg-accent/15 text-accent border border-accent/30">
+                                Policy Override
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="px-6 py-4 text-white font-mono text-xs">
                           ${cust.monthlySpend}/mo
@@ -1613,32 +1626,62 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onBackToDashboard })
       )}
 
       {/* MODAL: EDIT CUSTOMER */}
-      {editingCustomer && (
+      {editingCustomer && (() => {
+        const allModels = saasStore.getAvailableModels();
+        const custPlan = plans.find(p => p.id === editingCustomer.plan) || plans[0];
+        const basePolicy: ModelCommitmentPolicy = custPlan?.modelPolicy || {
+          modelSelectionMode: 'locked',
+          defaultModelId: 'gemini-2.5-flash',
+          allowedModelIds: ['gemini-2.5-flash'],
+          creditBillingMode: 'flat',
+          hybridRouting: { enabled: false, economyModelId: 'gemini-2.5-flash', primaryDocIds: ['prd', 'architecture', 'tech_spec'] }
+        };
+        const ov = editingCustomer.modelPolicyOverride || { isOverrideActive: false };
+        const effectiveMode = ov.modelSelectionMode || basePolicy.modelSelectionMode;
+        const effectiveDefault = ov.defaultModelId || basePolicy.defaultModelId;
+        const effectiveAllowed = ov.allowedModelIds !== undefined ? ov.allowedModelIds : basePolicy.allowedModelIds;
+        const effectiveBilling = ov.creditBillingMode || basePolicy.creditBillingMode;
+        const effectiveHybrid = ov.hybridRouting || basePolicy.hybridRouting || { enabled: false, economyModelId: 'gemini-2.5-flash', primaryDocIds: ['prd', 'architecture', 'tech_spec'] };
+
+        const updateOverride = (patch: Partial<typeof ov>) => {
+          setEditingCustomer({
+            ...editingCustomer,
+            modelPolicyOverride: {
+              ...ov,
+              ...patch,
+              updatedAt: new Date().toISOString()
+            }
+          });
+        };
+
+        return (
         <div className="fixed inset-0 z-50 bg-ink/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="agape-card p-6 w-full max-w-md shadow-2xl relative">
+          <div className="agape-card p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl relative">
             <h3 className="font-display text-lg font-semibold text-white tracking-[0.06em] uppercase mb-1">Edit Customer Account</h3>
-            <p className="font-body text-xs text-muted mb-6">Modify customer details, subscription plan, and status.</p>
+            <p className="font-body text-xs text-muted mb-6">Modify customer details, subscription plan, and per-customer model commitment overrides.</p>
 
             <form onSubmit={handleSaveCustomerEdit} className="space-y-4">
-              <div className="field">
-                <label className="field__label">Name</label>
-                <input
-                  type="text"
-                  required
-                  value={editingCustomer.name}
-                  onChange={e => setEditingCustomer({ ...editingCustomer, name: e.target.value })}
-                  className="w-full bg-ink border border-line px-3.5 py-2 text-sm text-white focus:border-accent outline-none"
-                />
-              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="field">
+                  <label className="field__label">Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={editingCustomer.name}
+                    onChange={e => setEditingCustomer({ ...editingCustomer, name: e.target.value })}
+                    className="w-full bg-ink border border-line px-3.5 py-2 text-sm text-white focus:border-accent outline-none"
+                  />
+                </div>
 
-              <div className="field">
-                <label className="field__label">Company</label>
-                <input
-                  type="text"
-                  value={editingCustomer.company}
-                  onChange={e => setEditingCustomer({ ...editingCustomer, company: e.target.value })}
-                  className="w-full bg-ink border border-line px-3.5 py-2 text-sm text-white focus:border-accent outline-none"
-                />
+                <div className="field">
+                  <label className="field__label">Company</label>
+                  <input
+                    type="text"
+                    value={editingCustomer.company}
+                    onChange={e => setEditingCustomer({ ...editingCustomer, company: e.target.value })}
+                    className="w-full bg-ink border border-line px-3.5 py-2 text-sm text-white focus:border-accent outline-none"
+                  />
+                </div>
               </div>
 
               <div className="field">
@@ -1652,6 +1695,154 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onBackToDashboard })
                     <option key={p.id} value={p.id}>{p.name} (${p.priceMonthly}/mo)</option>
                   ))}
                 </select>
+              </div>
+
+              {/* Per-Customer Model & Margin Policy Override */}
+              <div className="p-4 bg-ink border border-line space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="font-display text-xs uppercase tracking-wider text-white font-semibold flex items-center gap-2">
+                      <Cpu className="w-3.5 h-3.5 text-accent" />
+                      Model & Margin Policy Override
+                    </div>
+                    <p className="font-body text-[11px] text-muted mt-0.5">
+                      Override this customer&apos;s plan model assignment, credit weighting, or hybrid routing anytime.
+                    </p>
+                  </div>
+                  <label className="flex items-center gap-2 cursor-pointer text-xs font-mono text-white">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(ov.isOverrideActive)}
+                      onChange={e => updateOverride({
+                        isOverrideActive: e.target.checked,
+                        modelSelectionMode: effectiveMode,
+                        defaultModelId: effectiveDefault,
+                        allowedModelIds: effectiveAllowed,
+                        creditBillingMode: effectiveBilling,
+                        hybridRouting: effectiveHybrid
+                      })}
+                      className="accent-accent"
+                    />
+                    <span>{ov.isOverrideActive ? 'Custom Override' : 'Inherit Plan'}</span>
+                  </label>
+                </div>
+
+                {ov.isOverrideActive && (
+                  <div className="space-y-3 pt-3 border-t border-line">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="field">
+                        <label className="field__label">Selection Mode</label>
+                        <select
+                          value={effectiveMode}
+                          onChange={e => updateOverride({ modelSelectionMode: e.target.value as ModelSelectionMode })}
+                          className="w-full bg-surface border border-line px-3 py-1.5 text-xs text-white focus:border-accent outline-none"
+                        >
+                          <option value="locked">Locked (Single Model)</option>
+                          <option value="restricted">Restricted (Whitelist)</option>
+                          <option value="all">All Enabled Models</option>
+                        </select>
+                      </div>
+
+                      <div className="field">
+                        <label className="field__label">Default Model</label>
+                        <select
+                          value={effectiveDefault}
+                          onChange={e => updateOverride({ defaultModelId: e.target.value })}
+                          className="w-full bg-surface border border-line px-3 py-1.5 text-xs text-white focus:border-accent outline-none"
+                        >
+                          {allModels.map(m => (
+                            <option key={m.id} value={m.id}>{m.name} ({saasStore.getModelCreditWeight(m.id)}cr)</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="field">
+                        <label className="field__label">Credit Billing</label>
+                        <select
+                          value={effectiveBilling}
+                          onChange={e => updateOverride({ creditBillingMode: e.target.value as CreditBillingMode })}
+                          className="w-full bg-surface border border-line px-3 py-1.5 text-xs text-white focus:border-accent outline-none"
+                        >
+                          <option value="flat">Flat (1 spec = 1 credit)</option>
+                          <option value="weighted">Weighted (By model cost)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {effectiveMode === 'restricted' && (
+                      <div className="field">
+                        <label className="field__label">Allowed Models Whitelist</label>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-32 overflow-y-auto p-2 bg-surface border border-line">
+                          {allModels.map(m => {
+                            const checked = effectiveAllowed.includes(m.id);
+                            return (
+                              <label key={m.id} className="flex items-center gap-1.5 text-[11px] text-body cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={e => {
+                                    const next = e.target.checked
+                                      ? Array.from(new Set([...effectiveAllowed, m.id]))
+                                      : effectiveAllowed.filter(id => id !== m.id);
+                                    updateOverride({ allowedModelIds: next });
+                                  }}
+                                  className="accent-accent"
+                                />
+                                <span className="truncate">{m.name}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="p-3 bg-surface border border-line space-y-2">
+                      <label className="flex items-center gap-2 cursor-pointer text-xs font-display uppercase tracking-wider text-white">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(effectiveHybrid.enabled)}
+                          onChange={e => updateOverride({
+                            hybridRouting: { ...effectiveHybrid, enabled: e.target.checked }
+                          })}
+                          className="accent-accent"
+                        />
+                        <span>Enable Hybrid Phase Routing (PRD/Arch/TechSpec = Primary · Rest = Economy)</span>
+                      </label>
+                      {effectiveHybrid.enabled && (
+                        <div className="grid grid-cols-2 gap-3 pt-1">
+                          <div className="field">
+                            <label className="field__label">Primary Model (PRD/Arch)</label>
+                            <select
+                              value={effectiveHybrid.primaryModelId || effectiveDefault}
+                              onChange={e => updateOverride({
+                                hybridRouting: { ...effectiveHybrid, primaryModelId: e.target.value }
+                              })}
+                              className="w-full bg-ink border border-line px-2.5 py-1.5 text-xs text-white"
+                            >
+                              {allModels.map(m => (
+                                <option key={m.id} value={m.id}>{m.name}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="field">
+                            <label className="field__label">Economy Model (Other 6 Docs)</label>
+                            <select
+                              value={effectiveHybrid.economyModelId || 'gemini-2.5-flash'}
+                              onChange={e => updateOverride({
+                                hybridRouting: { ...effectiveHybrid, economyModelId: e.target.value }
+                              })}
+                              className="w-full bg-ink border border-line px-2.5 py-1.5 text-xs text-white"
+                            >
+                              {allModels.map(m => (
+                                <option key={m.id} value={m.id}>{m.name}</option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="flex justify-end gap-3 pt-4 border-t border-line">
@@ -1672,7 +1863,8 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onBackToDashboard })
             </form>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* MODAL: INVITE STAFF */}
       {showInviteModal && (
@@ -2239,6 +2431,104 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onBackToDashboard })
                   className="w-full bg-ink border border-line px-3.5 py-2 text-xs text-white focus:border-accent outline-none font-body"
                 />
               </div>
+
+              {/* Plan Model Commitment & Margin Policy */}
+              {(() => {
+                const allModels = saasStore.getAvailableModels();
+                const mp: ModelCommitmentPolicy = editingPlan.modelPolicy || {
+                  modelSelectionMode: 'locked',
+                  defaultModelId: 'gemini-2.5-flash',
+                  allowedModelIds: ['gemini-2.5-flash'],
+                  creditBillingMode: 'flat',
+                  hybridRouting: { enabled: false, economyModelId: 'gemini-2.5-flash', primaryDocIds: ['prd', 'architecture', 'tech_spec'] }
+                };
+                const setMp = (patch: Partial<ModelCommitmentPolicy>) =>
+                  setEditingPlan({ ...editingPlan, modelPolicy: { ...mp, ...patch } });
+                return (
+                  <div className="p-3.5 bg-ink border border-line space-y-3">
+                    <div className="font-display text-xs uppercase tracking-wider text-white font-semibold flex items-center gap-2">
+                      <Cpu className="w-3.5 h-3.5 text-accent" />
+                      Plan Model Commitment &amp; Margin Policy
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="field">
+                        <label className="field__label">Selection Mode</label>
+                        <select
+                          value={mp.modelSelectionMode}
+                          onChange={e => setMp({ modelSelectionMode: e.target.value as ModelSelectionMode })}
+                          className="w-full bg-surface border border-line px-2.5 py-1.5 text-xs text-white"
+                        >
+                          <option value="locked">Locked (Single Model)</option>
+                          <option value="restricted">Restricted (Whitelist)</option>
+                          <option value="all">All Enabled Models</option>
+                        </select>
+                      </div>
+                      <div className="field">
+                        <label className="field__label">Default Model</label>
+                        <select
+                          value={mp.defaultModelId}
+                          onChange={e => setMp({ defaultModelId: e.target.value })}
+                          className="w-full bg-surface border border-line px-2.5 py-1.5 text-xs text-white"
+                        >
+                          {allModels.map(m => (
+                            <option key={m.id} value={m.id}>{m.name} ({saasStore.getModelCreditWeight(m.id)}cr)</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="field">
+                        <label className="field__label">Credit Billing</label>
+                        <select
+                          value={mp.creditBillingMode}
+                          onChange={e => setMp({ creditBillingMode: e.target.value as CreditBillingMode })}
+                          className="w-full bg-surface border border-line px-2.5 py-1.5 text-xs text-white"
+                        >
+                          <option value="flat">Flat (1 spec = 1 credit)</option>
+                          <option value="weighted">Weighted (By model cost)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {mp.modelSelectionMode === 'restricted' && (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-28 overflow-y-auto p-2 bg-surface border border-line">
+                        {allModels.map(m => {
+                          const checked = (mp.allowedModelIds || []).includes(m.id);
+                          return (
+                            <label key={m.id} className="flex items-center gap-1.5 text-[11px] text-body cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={e => {
+                                  const next = e.target.checked
+                                    ? Array.from(new Set([...(mp.allowedModelIds || []), m.id]))
+                                    : (mp.allowedModelIds || []).filter(id => id !== m.id);
+                                  setMp({ allowedModelIds: next });
+                                }}
+                                className="accent-accent"
+                              />
+                              <span className="truncate">{m.name}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    <label className="flex items-center gap-2 cursor-pointer text-xs font-display uppercase tracking-wider text-white">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(mp.hybridRouting?.enabled)}
+                        onChange={e => setMp({
+                          hybridRouting: {
+                            ...(mp.hybridRouting || { economyModelId: 'gemini-2.5-flash', primaryDocIds: ['prd', 'architecture', 'tech_spec'] }),
+                            enabled: e.target.checked
+                          }
+                        })}
+                        className="accent-accent"
+                      />
+                      <span>Hybrid Phase Routing (PRD/Arch/TechSpec = Primary · Rest = Flash)</span>
+                    </label>
+                  </div>
+                );
+              })()}
 
               <div className="grid grid-cols-3 gap-2 pt-2 border-t border-line text-xs font-display uppercase tracking-wider">
                 <label className="flex items-center gap-2 cursor-pointer text-white">

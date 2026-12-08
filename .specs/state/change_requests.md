@@ -48,7 +48,27 @@ Outcome: [PR link; new baseline version if any; messages sent (CONTRACT_CHANGE_A
 
 ## Open change requests
 
-*(none)*
+## CR-001: Plan-Based Model Commitment, Weighted Credits, Hybrid Routing & Admin Customer Overrides
+Status: approved
+Class: technical | scope
+Proposed by: Antigravity   Date: 2026-12-09   Raised from: human
+Change:
+- `types.ts`: Add `ModelCommitmentPolicy`, `HybridRoutingConfig`, `creditWeight` / `costTier` on `AIModelDefinition`, `modelPolicy` on `PricingPlan`, and `modelPolicyOverride` on `SaaSCustomer` & `User`.
+- `services/saasStore.ts`: Update `BASELINE_PLANS` to live site pricing (`trial_pro`: 1/$0, `free`/Starter: 3/$9, `pro`: 10/$29, `team`: 60/$175, `enterprise`: 200/$575), add `resolveModelPolicy()`, `getAllowedModelsForUser()`, `resolveModelForUser()`, and weighted credit enforcement in `checkSpecQuota()` / `trackSpecGeneration()`.
+- `services/specAgent.ts`: Support `hybridRouting` in `SpecAgent` so `prd`, `architecture`, and `tech_spec` use `primaryModelId` while remaining strategic docs use `economyModelId`.
+- `App.tsx` & `components/WizardForm.tsx`: Enforce resolved plan/customer policy in UI and generation submission.
+- `components/admin/AdminConsole.tsx` & `components/admin/AdminAiProvidersView.tsx`: Add Admin controls for per-plan `modelPolicy`, per-model `creditWeight`/`costTier`, and per-customer `modelPolicyOverride` anytime.
+Why: Margin optimization — full Sonnet runs (~$14/spec) exceed per-spec revenue (~$2.88–$3.00/spec) across paid plans; requires plan-based model commitment, weighted spec credits, hybrid phase routing, and admin per-customer overrides.
+Impact analysis:
+  Requirements/stories: Model entitlement & billing quota enforcement
+  Slices and tasks: Follow-up enhancement on baseline/v1
+  Contracts and ADRs: `types.ts`, `saasStore.ts`
+  Tests: `npm run build` (`tsc && vite build`) + unit verification of policy resolution & quota weights
+  Effort / schedule / risk: Low-medium risk; backward-compatible optional fields on existing plans/customers.
+Options: A (Strict model lock), B (Weighted credits), C (Hybrid routing), D (Unified policy combining A+B+C with Admin per-customer overrides)
+Recommended: Option D
+Decision: Human, 2026-12-09, Option D approved ("sure proceed")
+Outcome: Implementing in current session.
 
 ---
 

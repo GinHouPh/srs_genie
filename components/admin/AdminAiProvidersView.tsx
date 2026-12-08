@@ -940,6 +940,21 @@ export const AdminAiProvidersView: React.FC<AdminAiProvidersViewProps> = ({ onTo
                             </div>
 
                             <div className="flex items-center gap-1">
+                              <select
+                                value={model.creditWeight ?? saasStore.getModelCreditWeight(model.id)}
+                                onChange={e => {
+                                  saasStore.updateModelMetadata(provider.id, model.id, {
+                                    creditWeight: Number(e.target.value)
+                                  });
+                                  refreshProviders();
+                                }}
+                                title="Spec Credits consumed per generation in Weighted Billing mode"
+                                className="px-1.5 py-0.5 bg-ink text-amber-300 border border-line text-[10px] font-mono outline-none cursor-pointer"
+                              >
+                                {[1, 2, 3, 5, 8, 10, 15].map(w => (
+                                  <option key={w} value={w}>{w}cr</option>
+                                ))}
+                              </select>
                               {!model.isDefault && model.isEnabled && (
                                 <button
                                   type="button"

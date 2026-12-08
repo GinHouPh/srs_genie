@@ -16,7 +16,10 @@ import {
   ModelShareMetric,
   BusinessSettings,
   User,
-  BillingAddress
+  BillingAddress,
+  ModelCommitmentPolicy,
+  CustomerModelPolicyOverride,
+  ModelCostTier
 } from '../types';
 import { auditLogger } from './auditLogger';
 import { cryptoService } from './cryptoService';
@@ -386,21 +389,32 @@ const BASELINE_PLANS: PricingPlan[] = [
   {
     id: 'free',
     name: 'Starter / Hobby',
-    priceMonthly: 0,
-    priceYearly: 0,
-    description: 'Perfect for indie hackers exploring AI-generated specifications and prototypes.',
+    priceMonthly: 9,
+    priceYearly: 90,
+    description: 'Perfect for indie hackers building AI-generated specifications and prototypes.',
     isActive: true,
     features: [
       '3 SRS Specifications / month',
+      'Gemini 2.5 Flash Dedicated Engine',
       'Standard IEEE 830 Markdown Export',
       'Basic Task Prompts',
-      'Community Support',
-      '1 Concurrent Project'
+      'Community Support'
     ],
     quotaSpecsPerMonth: 3,
     quotaMcpKeys: 0,
     maxTeamSeats: 1,
-    prioritySupport: false
+    prioritySupport: false,
+    modelPolicy: {
+      modelSelectionMode: 'locked',
+      defaultModelId: 'gemini-2.5-flash',
+      allowedModelIds: ['gemini-2.5-flash', 'gemini-2.0-flash-lite'],
+      creditBillingMode: 'flat',
+      hybridRouting: {
+        enabled: false,
+        economyModelId: 'gemini-2.5-flash',
+        primaryDocIds: ['prd', 'architecture', 'tech_spec']
+      }
+    }
   },
   {
     id: 'trial_pro',
@@ -408,7 +422,7 @@ const BASELINE_PLANS: PricingPlan[] = [
     priceMonthly: 0,
     priceYearly: 0,
     postTrialMonthlyPrice: 29,
-    description: 'Test-drive all Pro features with 10 comprehensive specs and 1 active MCP key for 14 days.',
+    description: 'Test-drive Developer Pro with 1 full specification and 1 active MCP key for 14 days.',
     badge: '14-Day Free Trial',
     isTrial: true,
     trialDays: 14,
@@ -417,16 +431,27 @@ const BASELINE_PLANS: PricingPlan[] = [
     maxTrialsPerUser: 1,
     isActive: true,
     features: [
-      '10 Comprehensive .specs Packages during trial',
+      '1 Comprehensive .specs Package during trial',
       'Downloadable .specs ZIP Hierarchy (All 6 Tiers)',
       '1 MCP Server Live Key (Cursor / Windsurf)',
       'Gemini 2.5 Flash Autonomous Generation',
       'Cardless Instant Activation (14 Days Free)'
     ],
-    quotaSpecsPerMonth: 10,
+    quotaSpecsPerMonth: 1,
     quotaMcpKeys: 1,
     maxTeamSeats: 1,
-    prioritySupport: true
+    prioritySupport: true,
+    modelPolicy: {
+      modelSelectionMode: 'locked',
+      defaultModelId: 'gemini-2.5-flash',
+      allowedModelIds: ['gemini-2.5-flash'],
+      creditBillingMode: 'flat',
+      hybridRouting: {
+        enabled: false,
+        economyModelId: 'gemini-2.5-flash',
+        primaryDocIds: ['prd', 'architecture', 'tech_spec']
+      }
+    }
   },
   {
     id: 'pro',
@@ -438,58 +463,111 @@ const BASELINE_PLANS: PricingPlan[] = [
     badge: 'Most Popular',
     isActive: true,
     features: [
-      '25 Comprehensive .specs Packages / month',
+      '10 Spec Credits / month (Weighted by Model)',
       'Downloadable .specs ZIP Hierarchy (All 6 Tiers)',
       '1 MCP Server Live Key (Cursor / Windsurf)',
-      'Gemini 2.5 Flash Priority Queue',
+      'Flash, Haiku, DeepSeek & Sonnet (Credit-Weighted)',
       'Architecture & API Contract Generation',
       'Email Support'
     ],
-    quotaSpecsPerMonth: 25,
+    quotaSpecsPerMonth: 10,
     quotaMcpKeys: 1,
     maxTeamSeats: 1,
-    prioritySupport: true
+    prioritySupport: true,
+    modelPolicy: {
+      modelSelectionMode: 'restricted',
+      defaultModelId: 'gemini-2.5-flash',
+      allowedModelIds: [
+        'gemini-2.5-flash',
+        'gemini-2.0-flash-lite',
+        'claude-3-5-haiku',
+        'gpt-4o-mini',
+        'deepseek-chat',
+        'claude-3-7-sonnet'
+      ],
+      creditBillingMode: 'weighted',
+      hybridRouting: {
+        enabled: false,
+        primaryModelId: 'claude-3-7-sonnet',
+        economyModelId: 'gemini-2.5-flash',
+        primaryDocIds: ['prd', 'architecture', 'tech_spec']
+      }
+    }
   },
   {
     id: 'team',
     name: 'Agency & Team',
-    priceMonthly: 99,
-    priceYearly: 990,
+    priceMonthly: 175,
+    priceYearly: 1750,
     description: 'For dev agencies and product teams scoping complex multi-platform systems.',
     badge: 'Scale',
     isActive: true,
     features: [
-      '150 Comprehensive .specs Packages / month',
+      '60 Spec Credits / month (Hybrid Routing Included)',
       'Downloadable .specs ZIP + Automated ADR Logs',
       '5 MCP Live Sync Keys for Entire Engineering Team',
-      'White-label SRS Branding & Custom Watermark',
+      'Hybrid Sonnet + Flash Architecture Routing',
       'Team Collaboration & Role Permissions (5 Seats)',
       'Priority 24/7 Slack / Discord Support'
     ],
-    quotaSpecsPerMonth: 150,
+    quotaSpecsPerMonth: 60,
     quotaMcpKeys: 5,
     maxTeamSeats: 5,
-    prioritySupport: true
+    prioritySupport: true,
+    modelPolicy: {
+      modelSelectionMode: 'restricted',
+      defaultModelId: 'gemini-2.5-flash',
+      allowedModelIds: [
+        'gemini-2.5-flash',
+        'gemini-2.0-flash-lite',
+        'claude-3-5-haiku',
+        'gpt-4o-mini',
+        'deepseek-chat',
+        'gemini-2.5-pro',
+        'gpt-4o',
+        'deepseek-reasoner',
+        'claude-3-7-sonnet'
+      ],
+      creditBillingMode: 'weighted',
+      hybridRouting: {
+        enabled: true,
+        primaryModelId: 'claude-3-7-sonnet',
+        economyModelId: 'gemini-2.5-flash',
+        primaryDocIds: ['prd', 'architecture', 'tech_spec']
+      }
+    }
   },
   {
     id: 'enterprise',
     name: 'Enterprise Custom',
-    priceMonthly: 299,
-    priceYearly: 2990,
-    description: 'Tailored compliance, unlimited MCP agent pipelines, and dedicated solutions architect.',
+    priceMonthly: 575,
+    priceYearly: 5750,
+    description: 'Tailored compliance, high-volume MCP agent pipelines, and dedicated solutions architect.',
     isActive: true,
     features: [
-      'Unlimited Comprehensive .specs Generations',
+      '200 Spec Credits / month (All Models + Hybrid)',
       'Unlimited MCP Server Live Connections',
       'Custom LLM Fine-tuning & On-premise Connectors',
       'SOC2, HIPAA, GDPR Security Blueprinting',
-      'Unlimited Team Seats & SSO / SAML 2.0',
+      'Team Seats & SSO / SAML 2.0',
       'Dedicated Account Manager & SLA Guarantee'
     ],
-    quotaSpecsPerMonth: 9999,
+    quotaSpecsPerMonth: 200,
     quotaMcpKeys: 999,
     maxTeamSeats: 999,
-    prioritySupport: true
+    prioritySupport: true,
+    modelPolicy: {
+      modelSelectionMode: 'all',
+      defaultModelId: 'claude-3-7-sonnet',
+      allowedModelIds: [],
+      creditBillingMode: 'weighted',
+      hybridRouting: {
+        enabled: true,
+        primaryModelId: 'claude-3-7-sonnet',
+        economyModelId: 'gemini-2.5-flash',
+        primaryDocIds: ['prd', 'architecture', 'tech_spec']
+      }
+    }
   }
 ];
 
@@ -1158,29 +1236,37 @@ class SaasStateStore {
 
   checkSpecQuota(
     user: User | null | undefined,
-    usedCount: number
-  ): { allowed: boolean; used: number; limit: number; planName: string; reason?: string } {
+    usedCount: number,
+    requestedModelId?: string
+  ): { allowed: boolean; used: number; limit: number; creditCost: number; planName: string; reason?: string } {
     if (!user) {
-      return { allowed: false, used: 0, limit: 0, planName: 'Guest', reason: 'Please sign in to generate specifications.' };
+      return { allowed: false, used: 0, limit: 0, creditCost: 1, planName: 'Guest', reason: 'Please sign in to generate specifications.' };
     }
     if (user.role === 'admin' || user.role === 'staff') {
-      return { allowed: true, used: usedCount, limit: 999999, planName: 'Admin / Staff' };
+      return { allowed: true, used: usedCount, limit: 999999, creditCost: 1, planName: 'Admin / Staff' };
     }
     const plans = this.getPlans();
     const activePlan = plans.find(p => p.id === user.plan) || plans[0];
     const limit = Number(activePlan?.quotaSpecsPerMonth ?? 3);
     const planName = activePlan?.name || String(user.plan || 'Free');
+    const resolvedModel = this.resolveModelForUser(user, requestedModelId);
+    const creditCost = this.getEffectiveSpecCreditCost(user, resolvedModel.id);
 
-    if (usedCount >= limit) {
+    if (usedCount + creditCost > limit) {
+      const remaining = Math.max(0, limit - usedCount);
       return {
         allowed: false,
         used: usedCount,
         limit,
+        creditCost,
         planName,
-        reason: `Monthly specification quota reached (${usedCount}/${limit} on ${planName} plan). Upgrade your plan in Billing to continue.`
+        reason:
+          creditCost > 1
+            ? `This model requires ${creditCost} spec credits, but you have ${remaining} of ${limit} credits remaining on ${planName}. Switch to a 1-credit model (e.g. Gemini Flash) or upgrade your plan.`
+            : `Monthly specification quota reached (${usedCount}/${limit} on ${planName} plan). Upgrade your plan in Billing to continue.`
       };
     }
-    return { allowed: true, used: usedCount, limit, planName };
+    return { allowed: true, used: usedCount, limit, creditCost, planName };
   }
 
   // --- CASHFREE GATEWAY CONFIG & TRANSACTIONS ---
@@ -1644,6 +1730,175 @@ class SaasStateStore {
     const available = this.getAvailableModels();
     const defId = this.getDefaultModel();
     return available.find(m => m.id === defId) || available[0] || null;
+  }
+
+  // --- PLAN-BASED MODEL COMMITMENT, WEIGHTED CREDITS & HYBRID ROUTING ---
+  inferModelCostProfile(modelId: string): { costTier: ModelCostTier; creditWeight: number; estimatedCostPerSpecUsd: number } {
+    const id = (modelId || '').toLowerCase();
+    if (id.includes('sonnet') || id.includes('opus') || id.includes('astra') || id.includes('gpt-6')) {
+      return { costTier: 'frontier', creditWeight: 8, estimatedCostPerSpecUsd: 12.0 };
+    }
+    if (id.includes('2.5-pro') || id.includes('gpt-4o') && !id.includes('mini') || id.includes('reasoner') || id.includes('o3-mini') || id.includes('deepseek-r1') || id.includes('mistral-large')) {
+      return { costTier: 'premium', creditWeight: 3, estimatedCostPerSpecUsd: 2.5 };
+    }
+    if (id.includes('haiku') || id.includes('gpt-4o-mini') || id.includes('deepseek-chat') || id.includes('5.6-sol') || id.includes('70b')) {
+      return { costTier: 'standard', creditWeight: 1, estimatedCostPerSpecUsd: 0.45 };
+    }
+    return { costTier: 'economy', creditWeight: 1, estimatedCostPerSpecUsd: 0.1 };
+  }
+
+  getModelCreditWeight(modelId: string): number {
+    const available = this.getAvailableModels();
+    const found = available.find(m => m.id === modelId);
+    if (found && typeof found.creditWeight === 'number' && found.creditWeight >= 1) {
+      return found.creditWeight;
+    }
+    return this.inferModelCostProfile(modelId).creditWeight;
+  }
+
+  getModelCostTier(modelId: string): ModelCostTier {
+    const available = this.getAvailableModels();
+    const found = available.find(m => m.id === modelId);
+    if (found?.costTier) return found.costTier;
+    return this.inferModelCostProfile(modelId).costTier;
+  }
+
+  updateModelMetadata(
+    providerId: string,
+    modelId: string,
+    updates: Partial<Pick<AIModelDefinition, 'costTier' | 'creditWeight' | 'estimatedCostPerSpecUsd'>>
+  ): boolean {
+    const prov = this.aiProviders.find(p => p.id === providerId);
+    if (!prov) return false;
+    const model = prov.models.find(m => m.id === modelId);
+    if (!model) return false;
+    Object.assign(model, updates);
+    prov.updatedAt = new Date().toISOString().split('T')[0];
+    this.saveToStorage();
+    this.notifyListeners();
+    return true;
+  }
+
+  getCustomerOverrideForUser(user: User | null | undefined): CustomerModelPolicyOverride | undefined {
+    if (!user) return undefined;
+    const customer = this.customers.find(
+      c => c.id === user.id || (user.email && c.email.toLowerCase() === user.email.toLowerCase())
+    );
+    if (customer?.modelPolicyOverride?.isOverrideActive) {
+      return customer.modelPolicyOverride;
+    }
+    if (user.modelPolicyOverride?.isOverrideActive) {
+      return user.modelPolicyOverride;
+    }
+    return undefined;
+  }
+
+  resolveModelPolicy(user: User | null | undefined): ModelCommitmentPolicy & { isCustomerOverride: boolean } {
+    if (user && (user.role === 'admin' || user.role === 'staff')) {
+      return {
+        modelSelectionMode: 'all',
+        defaultModelId: this.getDefaultModel(),
+        allowedModelIds: [],
+        creditBillingMode: 'flat',
+        hybridRouting: { enabled: false, economyModelId: 'gemini-2.5-flash', primaryDocIds: ['prd', 'architecture', 'tech_spec'] },
+        isCustomerOverride: false
+      };
+    }
+
+    const plans = this.getPlans();
+    const plan = plans.find(p => p.id === user?.plan) || plans[0];
+    const baselinePlan = BASELINE_PLANS.find(p => p.id === plan?.id) || BASELINE_PLANS[0];
+    const basePolicy: ModelCommitmentPolicy = plan?.modelPolicy || baselinePlan?.modelPolicy || {
+      modelSelectionMode: 'locked',
+      defaultModelId: 'gemini-2.5-flash',
+      allowedModelIds: ['gemini-2.5-flash'],
+      creditBillingMode: 'flat',
+      hybridRouting: { enabled: false, economyModelId: 'gemini-2.5-flash', primaryDocIds: ['prd', 'architecture', 'tech_spec'] }
+    };
+
+    const override = this.getCustomerOverrideForUser(user);
+    if (override?.isOverrideActive) {
+      return {
+        modelSelectionMode: override.modelSelectionMode || basePolicy.modelSelectionMode,
+        defaultModelId: override.defaultModelId || basePolicy.defaultModelId,
+        allowedModelIds: override.allowedModelIds !== undefined ? override.allowedModelIds : basePolicy.allowedModelIds,
+        creditBillingMode: override.creditBillingMode || basePolicy.creditBillingMode,
+        hybridRouting: override.hybridRouting !== undefined ? override.hybridRouting : basePolicy.hybridRouting,
+        isCustomerOverride: true
+      };
+    }
+
+    return { ...basePolicy, isCustomerOverride: false };
+  }
+
+  getAllowedModelsForUser(user: User | null | undefined): (AIModelDefinition & { providerName: string; providerType: string; isProviderActive: boolean })[] {
+    const available = this.getAvailableModels();
+    if (available.length === 0) return [];
+    const policy = this.resolveModelPolicy(user);
+
+    if (policy.modelSelectionMode === 'all') {
+      return available;
+    }
+
+    if (policy.modelSelectionMode === 'locked') {
+      const locked = available.filter(m => m.id === policy.defaultModelId);
+      return locked.length > 0 ? locked : [available[0]];
+    }
+
+    // restricted
+    const whitelist = new Set([...(policy.allowedModelIds || []), policy.defaultModelId].filter(Boolean));
+    const filtered = available.filter(m => whitelist.has(m.id));
+    return filtered.length > 0 ? filtered : [available[0]];
+  }
+
+  resolveModelForUser(
+    user: User | null | undefined,
+    requestedModelId?: string
+  ): (AIModelDefinition & { providerName: string; providerType: string; isProviderActive: boolean }) {
+    const allowed = this.getAllowedModelsForUser(user);
+    const policy = this.resolveModelPolicy(user);
+    if (requestedModelId) {
+      const match = allowed.find(m => m.id === requestedModelId);
+      if (match) return match;
+    }
+    const def = allowed.find(m => m.id === policy.defaultModelId);
+    if (def) return def;
+    return allowed[0] || this.getDefaultModelDefinition()!;
+  }
+
+  getEffectiveSpecCreditCost(user: User | null | undefined, modelId: string): number {
+    const policy = this.resolveModelPolicy(user);
+    if (policy.creditBillingMode === 'flat') return 1;
+    const rawWeight = this.getModelCreditWeight(modelId);
+    // Hybrid routing reduces frontier/premium multi-doc COGS by ~75%, so cap credit cost at 2 when active
+    if (policy.hybridRouting?.enabled && rawWeight > 2) {
+      return 2;
+    }
+    return rawWeight;
+  }
+
+  updateCustomerModelPolicyOverride(customerId: string, override: CustomerModelPolicyOverride): SaaSCustomer | null {
+    const updated = this.updateCustomer(customerId, {
+      modelPolicyOverride: {
+        ...override,
+        updatedAt: new Date().toISOString()
+      }
+    });
+    if (updated) {
+      auditLogger.log({
+        action: 'saas.customer.model_policy_updated',
+        status: 'SUCCESS',
+        details: {
+          customerId,
+          customerEmail: updated.email,
+          isOverrideActive: override.isOverrideActive,
+          mode: override.modelSelectionMode,
+          creditBillingMode: override.creditBillingMode,
+          hybridEnabled: override.hybridRouting?.enabled
+        }
+      });
+    }
+    return updated;
   }
 
   // --- ANALYTICS DASHBOARD ENGINE ---

@@ -11,7 +11,8 @@ import {
   HumanGateId,
   HumanGateRequest,
   GateDecisionRecord,
-  GateQuestion
+  GateQuestion,
+  HybridRoutingConfig
 } from '../types';
 import { GoogleGenAI } from '@google/genai';
 import { saasStore } from './saasStore';
@@ -515,6 +516,7 @@ export interface SpecAgentOptions {
   onCheckpoint?: (patch: Partial<GenerationCheckpoint>) => void;
   abortSignal?: AbortSignal;
   forceDeterministicRemaining?: boolean;
+  hybridRouting?: HybridRoutingConfig;
 }
 
 export class SpecAgent {
@@ -644,27 +646,28 @@ export class SpecAgent {
   /**
    * Helper to execute prompt against active AI Provider with intelligent auto-failover
    */
-  private async executeModelPrompt(prompt: string): Promise<string> {
+  private async executeModelPrompt(prompt: string, overrideModelDef?: AIModelDefinition): Promise<string> {
     this.checkAborted();
     if (this.options?.forceDeterministicRemaining) {
       return '';
     }
     const aiProviders = saasStore.getAiProviders();
+    const activeModelDef = overrideModelDef || this.modelDef;
 
     // Priority candidates
     const candidates: { provider: any; modelId: string }[] = [];
 
-    const explicitProvider = this.modelDef?.providerId
-      ? aiProviders.find(p => p.id === this.modelDef.providerId)
+    const explicitProvider = activeModelDef?.providerId
+      ? aiProviders.find(p => p.id === activeModelDef.providerId)
       : null;
 
     if (explicitProvider && explicitProvider.isActive) {
-      candidates.push({ provider: explicitProvider, modelId: this.modelDef?.id || 'gemini-2.5-flash' });
+      candidates.push({ provider: explicitProvider, modelId: activeModelDef?.id || 'gemini-2.5-flash' });
     }
 
-    const matchingProvider = aiProviders.find(p => p.isActive && p.models?.some(m => m.id === this.modelDef?.id));
+    const matchingProvider = aiProviders.find(p => p.isActive && p.models?.some(m => m.id === activeModelDef?.id));
     if (matchingProvider && !candidates.some(c => c.provider.id === matchingProvider.id)) {
-      candidates.push({ provider: matchingProvider, modelId: this.modelDef?.id || matchingProvider.models[0]?.id });
+      candidates.push({ provider: matchingProvider, modelId: activeModelDef?.id || matchingProvider.models[0]?.id });
     }
 
     // Only auto-discover fallback providers when the user has not explicitly selected an active provider/model
@@ -993,15 +996,33 @@ export class SpecAgent {
 
       const batchResults = await Promise.allSettled(
         batch.map(async (planDef) => {
+          const hybrid = this.options?.hybridRouting;
+          let targetModelForDoc: AIModelDefinition | undefined = undefined;
+          if (hybrid?.enabled) {
+            const available = saasStore.getAvailableModels();
+            const primaryDocIds = hybrid.primaryDocIds?.length
+              ? hybrid.primaryDocIds
+              : ['prd', 'architecture', 'tech_spec'];
+            if (primaryDocIds.includes(planDef.id)) {
+              targetModelForDoc =
+                (hybrid.primaryModelId ? available.find(m => m.id === hybrid.primaryModelId) : undefined) ||
+                this.modelDef;
+            } else {
+              targetModelForDoc =
+                available.find(m => m.id === (hybrid.economyModelId || 'gemini-2.5-flash')) ||
+                this.modelDef;
+            }
+          }
+
           this.emit({
             type: 'action',
             title: `Synthesizing ${planDef.filename} (${planDef.title})`,
-            content: `Agent assuming role of ${planDef.role}. Formulating ${planDef.description}`
+            content: `Agent assuming role of ${planDef.role}${targetModelForDoc ? ` [${targetModelForDoc.name}]` : ''}. Formulating ${planDef.description}`
           });
 
           let content = '';
           const prompt = buildStrategicPlanPrompt(planDef.id, projectName, formattedInput);
-          content = await this.executeModelPrompt(prompt);
+          content = await this.executeModelPrompt(prompt, targetModelForDoc);
 
           // If deterministic fallback was explicitly requested or AI returned empty without fatal error
           if (!content || content.length < 150) {

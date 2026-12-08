@@ -475,10 +475,16 @@ export default function App() {
       return;
     }
 
+    const resolvedModel = saasStore.resolveModelForUser(user, selectedModelId);
+    const resolvedPolicy = saasStore.resolveModelPolicy(user);
+    const chosenModel = resolvedModel?.id || 'gemini-2.5-flash';
+    const creditCost = saasStore.getEffectiveSpecCreditCost(user, chosenModel);
+
     const resumeCp = resumeOptions?.resumeCheckpoint;
     if (!resumeCp) {
       const userProjects = projectStore.getAllProjects(user);
-      const quota = saasStore.checkSpecQuota(user, userProjects.length);
+      const usedCredits = userProjects.reduce((sum, p) => sum + ((p as any).creditsUsed ?? 1), 0);
+      const quota = saasStore.checkSpecQuota(user, usedCredits, chosenModel);
       if (!quota.allowed) {
         setError(quota.reason || 'Monthly specification quota reached.');
         setAppState(AppState.BILLING);
@@ -486,7 +492,6 @@ export default function App() {
       }
     }
 
-    const chosenModel = selectedModelId || 'gemini-2.5-flash';
     setActiveModelId(chosenModel);
     setAppState(AppState.GENERATING);
     setActiveProjectName(data.name);
@@ -495,7 +500,9 @@ export default function App() {
 
     const projectPayload: ProjectInput = {
       ...data,
-      userId: user.id
+      userId: user.id,
+      creditsUsed: creditCost,
+      modelId: chosenModel
     };
     activeGenerationInputRef.current = projectPayload;
 
@@ -647,6 +654,7 @@ export default function App() {
           resumeCheckpoint: initialCheckpoint,
           abortSignal: abortController.signal,
           forceDeterministicRemaining: resumeOptions?.forceDeterministicRemaining,
+          hybridRouting: resolvedPolicy.hybridRouting,
           onCheckpoint: (patch) => {
             liveCheckpoint = {
               ...liveCheckpoint,
@@ -1106,6 +1114,8 @@ export default function App() {
                 onBack={handleBackToDash}
                 initialSession={activeSession}
                 onSessionChange={handleWizardSessionChange}
+                user={user}
+                onUpgradeClick={() => setAppState(AppState.BILLING)}
               />
             </div>
           ) : (

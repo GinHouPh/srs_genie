@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ProjectInput, SRSFormData, AIModelDefinition, ProjectSession } from '../types';
+import { ProjectInput, SRSFormData, AIModelDefinition, ProjectSession, User } from '../types';
 import {
   ChevronRight,
   ChevronLeft,
@@ -22,7 +22,9 @@ import {
   Paperclip,
   Edit3,
   X,
-  FileCode
+  FileCode,
+  Lock,
+  Zap
 } from 'lucide-react';
 import { saasStore } from '../services/saasStore';
 import { MarkdownViewer } from './MarkdownViewer';
@@ -323,6 +325,8 @@ interface WizardFormProps {
     wizardStep: number;
     projectName: string;
   }) => void;
+  user?: User | null;
+  onUpgradeClick?: () => void;
 }
 
 export const WizardForm: React.FC<WizardFormProps> = ({
@@ -330,7 +334,9 @@ export const WizardForm: React.FC<WizardFormProps> = ({
   onBack,
   initialData,
   initialSession,
-  onSessionChange
+  onSessionChange,
+  user,
+  onUpgradeClick
 }) => {
   const [activeStep, setActiveStep] = useState(initialSession?.wizardStep ?? 0);
   const [formData, setFormData] = useState<SRSFormData>(
@@ -351,24 +357,29 @@ export const WizardForm: React.FC<WizardFormProps> = ({
   const [lastSavedTime, setLastSavedTime] = useState<string | null>(null);
 
   const [availableModels, setAvailableModels] = useState(() => saasStore.getAvailableModels());
-  const defaultModel = saasStore.getDefaultModel();
+  const [allowedModels, setAllowedModels] = useState(() => saasStore.getAllowedModelsForUser(user));
+  const [modelPolicy, setModelPolicy] = useState(() => saasStore.resolveModelPolicy(user));
+  const initialResolvedModel = saasStore.resolveModelForUser(user, initialSession?.selectedModelId);
   const [selectedModelId, setSelectedModelId] = useState<string>(
-    initialSession?.selectedModelId ||
-      (typeof defaultModel === 'string' ? defaultModel : (defaultModel as any)?.id || 'gemini-2.5-flash')
+    initialResolvedModel?.id || 'gemini-2.5-flash'
   );
 
   useEffect(() => {
     const syncModels = () => {
-      const next = saasStore.getAvailableModels();
-      setAvailableModels(next);
-      if (next.length > 0 && !next.some(m => m.id === selectedModelId)) {
-        const nextDef = saasStore.getDefaultModel();
-        setSelectedModelId(next.some(m => m.id === nextDef) ? nextDef : next[0].id);
+      const nextAll = saasStore.getAvailableModels();
+      const nextAllowed = saasStore.getAllowedModelsForUser(user);
+      const nextPolicy = saasStore.resolveModelPolicy(user);
+      setAvailableModels(nextAll);
+      setAllowedModels(nextAllowed);
+      setModelPolicy(nextPolicy);
+      if (nextAllowed.length > 0 && !nextAllowed.some(m => m.id === selectedModelId)) {
+        const resolved = saasStore.resolveModelForUser(user, selectedModelId);
+        setSelectedModelId(resolved?.id || nextAllowed[0].id);
       }
     };
     syncModels();
     return saasStore.subscribe(syncModels);
-  }, [selectedModelId]);
+  }, [selectedModelId, user]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -1988,28 +1999,59 @@ export const WizardForm: React.FC<WizardFormProps> = ({
                 <h3 className="font-display text-base font-semibold text-white uppercase tracking-[0.06em] flex items-center gap-2">
                   <Cpu className="w-4 h-4 text-accent" />
                   Select AI Synthesis Model
+                  {modelPolicy.isCustomerOverride && (
+                    <span className="text-[10px] px-2 py-0.5 bg-accent/15 text-accent border border-accent/30 font-mono">
+                      Admin Custom Policy
+                    </span>
+                  )}
                 </h3>
               </div>
-              <span className="text-[11px] font-body text-muted">
-                Choose which model engine synthesizes your 61-file system2specs v2.0.0 .specs suite
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {modelPolicy.hybridRouting?.enabled && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-1 bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                    <Zap className="w-3 h-3" />
+                    Hybrid Routing Active (PRD/Arch: Primary · Rest: Flash)
+                  </span>
+                )}
+                {modelPolicy.modelSelectionMode === 'locked' && onUpgradeClick && (
+                  <button
+                    type="button"
+                    onClick={onUpgradeClick}
+                    className="text-[11px] font-mono text-accent hover:underline flex items-center gap-1"
+                  >
+                    <Lock className="w-3 h-3" />
+                    Upgrade plan to unlock more models
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {availableModels.map(model => {
-                const isSelected = model.id === selectedModelId;
+                const isAllowed = allowedModels.some(m => m.id === model.id);
+                const isSelected = model.id === selectedModelId && isAllowed;
+                const creditCost = saasStore.getEffectiveSpecCreditCost(user, model.id);
                 return (
                   <div
                     key={model.id}
-                    onClick={() => setSelectedModelId(model.id)}
-                    className={`p-4 border cursor-pointer transition-all relative ${
-                      isSelected
-                        ? 'border-accent bg-box shadow-md shadow-accent/5 ring-1 ring-accent'
-                        : 'border-line bg-ink hover:border-line-hover hover:bg-surface'
+                    onClick={() => {
+                      if (isAllowed) {
+                        setSelectedModelId(model.id);
+                      } else if (onUpgradeClick) {
+                        onUpgradeClick();
+                      }
+                    }}
+                    className={`p-4 border transition-all relative ${
+                      !isAllowed
+                        ? 'border-line/60 bg-ink/40 opacity-60 cursor-pointer hover:border-accent/40'
+                        : isSelected
+                          ? 'border-accent bg-box shadow-md shadow-accent/5 ring-1 ring-accent cursor-pointer'
+                          : 'border-line bg-ink hover:border-line-hover hover:bg-surface cursor-pointer'
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="font-display text-xs uppercase tracking-wider text-white font-semibold">
+                    <div className="flex items-center justify-between mb-1.5 gap-2">
+                      <span className="font-display text-xs uppercase tracking-wider text-white font-semibold flex items-center gap-1.5">
+                        {!isAllowed && <Lock className="w-3 h-3 text-muted shrink-0" />}
                         {model.name}
                       </span>
                       <span className={isSelected ? 'badge--on text-[9px]' : 'badge--off text-[9px]'}>
@@ -2017,10 +2059,25 @@ export const WizardForm: React.FC<WizardFormProps> = ({
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2 text-[10px] font-mono text-muted mb-2">
-                      <span className="text-accent">{model.speed}</span>
-                      <span>·</span>
-                      <span>{model.contextWindow}</span>
+                    <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-muted mb-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-accent">{model.speed}</span>
+                        <span>·</span>
+                        <span>{model.contextWindow}</span>
+                      </div>
+                      <span
+                        className={`px-1.5 py-0.5 border text-[9px] ${
+                          !isAllowed
+                            ? 'border-line text-muted'
+                            : creditCost > 1
+                              ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+                              : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                        }`}
+                      >
+                        {!isAllowed
+                          ? 'Upgrade Required'
+                          : `${creditCost} ${creditCost === 1 ? 'credit' : 'credits'}`}
+                      </span>
                     </div>
 
                     <p className="font-body text-[11px] text-muted line-clamp-2">
@@ -2116,18 +2173,26 @@ export const WizardForm: React.FC<WizardFormProps> = ({
              <div className="flex flex-wrap items-center gap-2.5">
                {/* Quick Model Selector in Header */}
                <div className="flex items-center gap-2 bg-box px-3 py-1.5 border border-line text-xs font-display">
-                 <Cpu className="w-3.5 h-3.5 text-accent" />
+                 {modelPolicy.modelSelectionMode === 'locked' ? (
+                   <Lock className="w-3.5 h-3.5 text-amber-400" />
+                 ) : (
+                   <Cpu className="w-3.5 h-3.5 text-accent" />
+                 )}
                  <span className="text-muted uppercase tracking-wider text-[11px] hidden sm:inline">Model:</span>
                  <select
                    value={selectedModelId}
+                   disabled={modelPolicy.modelSelectionMode === 'locked'}
                    onChange={e => setSelectedModelId(e.target.value)}
-                   className="bg-transparent text-white font-semibold text-xs outline-none cursor-pointer"
+                   className="bg-transparent text-white font-semibold text-xs outline-none cursor-pointer disabled:opacity-80 disabled:cursor-not-allowed"
                  >
-                   {availableModels.map(m => (
-                     <option key={m.id} value={m.id} className="bg-surface text-white">
-                       {m.name} ({m.providerName})
-                     </option>
-                   ))}
+                   {allowedModels.map(m => {
+                     const cost = saasStore.getEffectiveSpecCreditCost(user, m.id);
+                     return (
+                       <option key={m.id} value={m.id} className="bg-surface text-white">
+                         {m.name} ({cost}cr)
+                       </option>
+                     );
+                   })}
                  </select>
                </div>
 

@@ -6,6 +6,30 @@ export type SubscriptionStatus = 'active' | 'trialing' | 'past_due' | 'canceled'
 
 // AI Model Provider Configurations
 export type AIProviderType = 'google' | 'openai' | 'anthropic' | 'deepseek' | 'ollama' | 'groq' | 'custom';
+export type ModelSelectionMode = 'locked' | 'restricted' | 'all';
+export type CreditBillingMode = 'flat' | 'weighted';
+export type ModelCostTier = 'economy' | 'standard' | 'premium' | 'frontier';
+
+export interface HybridRoutingConfig {
+  enabled: boolean;
+  primaryModelId?: string;
+  economyModelId?: string;
+  primaryDocIds?: string[]; // e.g. ['prd', 'architecture', 'tech_spec']
+}
+
+export interface ModelCommitmentPolicy {
+  modelSelectionMode: ModelSelectionMode;
+  defaultModelId: string;
+  allowedModelIds: string[];
+  creditBillingMode: CreditBillingMode;
+  hybridRouting?: HybridRoutingConfig;
+}
+
+export interface CustomerModelPolicyOverride extends Partial<ModelCommitmentPolicy> {
+  isOverrideActive: boolean;
+  updatedAt?: string;
+  notes?: string;
+}
 
 export interface AIModelDefinition {
   id: string; // e.g. "gemini-2.5-flash", "claude-3-7-sonnet"
@@ -18,6 +42,9 @@ export interface AIModelDefinition {
   isEnabled: boolean;
   isDefault?: boolean;
   isFavourite?: boolean;
+  costTier?: ModelCostTier;
+  creditWeight?: number; // Number of spec credits consumed per generation when creditBillingMode === 'weighted'
+  estimatedCostPerSpecUsd?: number; // Estimated API COGS per full spec generation in USD
 }
 
 export interface AIModelProvider {
@@ -95,6 +122,7 @@ export interface User {
   verificationCode?: string;
   trialEndsAt?: string;
   isTrialActive?: boolean;
+  modelPolicyOverride?: CustomerModelPolicyOverride;
 }
 
 export interface AuthState {
@@ -121,6 +149,7 @@ export interface SaaSCustomer {
   avatarUrl?: string;
   mcpApiKeyCount: number;
   trialEndsAt?: string;
+  modelPolicyOverride?: CustomerModelPolicyOverride;
 }
 
 // SaaS Staff Member
@@ -158,6 +187,8 @@ export interface PricingPlan {
   trialAutoConvertsTo?: string;
   postTrialMonthlyPrice?: number;
   maxTrialsPerUser?: number;
+  // Margin Optimization & Model Commitment Policy
+  modelPolicy?: ModelCommitmentPolicy;
 }
 
 // SaaS Invoice
@@ -346,6 +377,8 @@ export interface ProjectInput {
   formData: SRSFormData;
   tenantId?: string;
   userId?: string;
+  creditsUsed?: number;
+  modelId?: string;
 }
 
 // Hierarchical .specs File item
