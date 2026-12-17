@@ -33,6 +33,8 @@ export const McpHub: React.FC<McpHubProps> = ({
   // Live MCP Tester state
   const [testTool, setTestTool] = useState<string>('get_spec_index');
   const [testFilePath, setTestFilePath] = useState<string>('contracts/api_contracts.md');
+  const [testQuery, setTestQuery] = useState<string>('HelpDesk');
+  const [testTaskId, setTestTaskId] = useState<string>('TASK-001');
   const [testDecisionTitle, setTestDecisionTitle] = useState<string>('ADR-003: Postgres Partitioning');
   const [testDecisionText, setTestDecisionText] = useState<string>('Implement time-based table partitioning for multi-tenant analytics.');
   const [testResult, setTestResult] = useState<string | null>(null);
@@ -70,6 +72,10 @@ export const McpHub: React.FC<McpHubProps> = ({
 
     if (testTool === 'get_spec_file') {
       args = { filePath: testFilePath };
+    } else if (testTool === 'search_specs') {
+      args = { query: testQuery };
+    } else if (testTool === 'get_task_contract') {
+      args = { taskId: testTaskId };
     } else if (testTool === 'get_strategic_plan') {
       args = { filename: testFilePath };
     } else if (testTool === 'append_decision_log') {
@@ -376,7 +382,10 @@ export const McpHub: React.FC<McpHubProps> = ({
                   <option value="get_spec_index">get_spec_index (Read _index.md)</option>
                   <option value="list_spec_files">list_spec_files (List all .specs/*.md)</option>
                   <option value="get_spec_file">get_spec_file (Read specific tier spec)</option>
+                  <option value="search_specs">search_specs (Search across all specs)</option>
+                  <option value="get_specs_status">get_specs_status (Live phase & task summary)</option>
                   <option value="list_spec_tasks">list_spec_tasks (Read execution tasks)</option>
+                  <option value="get_task_contract">get_task_contract (Read single TASK-NNN)</option>
                   <option value="get_current_state">get_current_state (Read active sprint state)</option>
                   <option value="list_strategic_plans">list_strategic_plans (List 9 Staging Plans)</option>
                   <option value="get_strategic_plan">get_strategic_plan (Read Staging Plan)</option>
@@ -399,6 +408,32 @@ export const McpHub: React.FC<McpHubProps> = ({
                     <option value="implementation/backend_guide.md">implementation/backend_guide.md</option>
                     <option value="execution/tasks.md">execution/tasks.md</option>
                   </select>
+                </div>
+              )}
+
+              {testTool === 'search_specs' && (
+                <div className="field">
+                  <label className="field__label">Search Query</label>
+                  <input
+                    type="text"
+                    value={testQuery}
+                    onChange={e => setTestQuery(e.target.value)}
+                    placeholder="e.g. HelpDesk, US-001, CR-001"
+                    className="w-full bg-ink border border-line px-3.5 py-2 text-xs text-white focus:border-accent outline-none font-mono"
+                  />
+                </div>
+              )}
+
+              {testTool === 'get_task_contract' && (
+                <div className="field">
+                  <label className="field__label">Task ID</label>
+                  <input
+                    type="text"
+                    value={testTaskId}
+                    onChange={e => setTestTaskId(e.target.value)}
+                    placeholder="e.g. TASK-001"
+                    className="w-full bg-ink border border-line px-3.5 py-2 text-xs text-white focus:border-accent outline-none font-mono"
+                  />
                 </div>
               )}
 

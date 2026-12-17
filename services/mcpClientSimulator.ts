@@ -33,6 +33,59 @@ export function executeMcpToolCall(
         resultText = files.length > 0 ? files.join('\n') : 'No .specs markdown files found in current session.';
         break;
       }
+      case 'search_specs': {
+        const query = String(args.query || '').trim();
+        if (!query) throw new Error('Missing parameter: query');
+        const queryLower = query.toLowerCase();
+        const maxResults = Math.min(Math.max(Number(args.maxResults) || 40, 1), 100);
+        const matches: string[] = [];
+        for (const [filePath, content] of Object.entries(specs)) {
+          if (matches.length >= maxResults) break;
+          const lines = content.split(/\r?\n/);
+          for (let i = 0; i < lines.length; i++) {
+            if (lines[i].toLowerCase().includes(queryLower)) {
+              matches.push(`.specs/${filePath}:${i + 1}: ${lines[i].trim().slice(0, 180)}`);
+              if (matches.length >= maxResults) break;
+            }
+          }
+        }
+        resultText = matches.length > 0 ? matches.join('\n') : `No matches found for "${query}".`;
+        break;
+      }
+      case 'get_task_contract': {
+        const taskId = String(args.taskId || '').trim().toUpperCase();
+        if (!/^TASK-\d+$/.test(taskId)) throw new Error('Invalid taskId format. Expected e.g. "TASK-001".');
+        const tasksMd = specs['execution/tasks.md'] || '';
+        const parts = tasksMd.replace(/```[\s\S]*?```/g, '').split(/(?=^###\s+TASK-\d+)/gm);
+        const found = parts.find(p => new RegExp(`^###\\s+${taskId}\\b`, 'i').test(p));
+        if (!found) throw new Error(`Task contract not found: ${taskId}`);
+        const evidence = specs[`state/completed/${taskId}.md`];
+        resultText = evidence ? `${found.trim()}\n\n---\n\n## Completion Evidence\n\n${evidence}` : found.trim();
+        break;
+      }
+      case 'get_specs_status': {
+        const stateMd = specs['state/current_state.md'] || '';
+        const phase = stateMd.match(/\*\*Phase:\*\*\s*([^\r\n]+)/i)?.[1]?.replace(/<!--[\s\S]*?-->/g, '').trim() || 'unknown';
+        const milestone = stateMd.match(/\*\*Active milestone:\*\*\s*([^\r\n]+)/i)?.[1]?.replace(/<!--[\s\S]*?-->/g, '').trim() || 'unknown';
+        const taskHeaders = Array.from((specs['execution/tasks.md'] || '').replace(/```[\s\S]*?```/g, '').matchAll(/^###\s+(TASK-\d+)\s*:\s*(.+)$/gm));
+        const doneCount = taskHeaders.filter(m => Boolean(specs[`state/completed/${m[1].toUpperCase()}.md`])).length;
+        resultText = `Phase: ${phase}\nActive milestone: ${milestone}\nSpec files: ${Object.keys(specs).length}\nTasks: ${taskHeaders.length} total (${doneCount} done)`;
+        break;
+      }
+      case 'append_change_request': {
+        const title = String(args.title || '').trim();
+        const change = String(args.change || '').trim();
+        const why = String(args.why || '').trim();
+        if (!title || !change || !why) throw new Error('Missing required parameters: title, change, and why.');
+        const date = new Date().toISOString().split('T')[0];
+        const existing = specs['state/change_requests.md'] || '# Change requests\n';
+        const nums = Array.from(existing.matchAll(/^##\s+CR-(\d+)/gm)).map(m => Number(m[1]));
+        const crId = `CR-${String((nums.length > 0 ? Math.max(...nums) : 0) + 1).padStart(3, '0')}`;
+        const entry = `\n## ${crId}: ${title}\nStatus: proposed\nClass: ${args.changeClass || 'technical'}\nProposed by: mcp-web-client   Date: ${date}\nChange: ${change}\nWhy: ${why}\nDecision: pending\nOutcome: pending\n`;
+        specs['state/change_requests.md'] = existing + entry;
+        resultText = `Appended change request ${crId}: ${title}`;
+        break;
+      }
       case 'get_spec_file': {
         const filePath = args.filePath as string;
         if (!filePath) throw new Error('Missing parameter: filePath');
@@ -155,7 +208,7 @@ export function generateAgentMcpConfig(
   const isLocalHost = isBrowser && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
   
   const liveBase = isLocalHost ? 'https://api.srsgenie.ai' : currentOrigin;
-  const sseEndpoint = `${liveBase}/api/mcp/sse`;
+  const sseEndpoint = `${liveBase}/api/mcp`;
   const serverPath = `${repoPath.replace(/\\/g, '/')}/mcp/server.mjs`;
 
   if (mode === 'cloud_sse') {
